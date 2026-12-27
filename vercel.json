@@ -1,0 +1,4 @@
+{
+  "framework": "nextjs",
+  "buildCommand": "TURF_CLOUD=1 npm run build"
+}

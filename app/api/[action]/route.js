@@ -1,0 +1,89 @@
+import { createClient } from "@libsql/client";
+import { schema, service } from "../../../service.mjs";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+let ready;
+async function connect() {
+  const url = process.env.TURSO_DATABASE_URL;
+  const authToken = process.env.TURSO_AUTH_TOKEN;
+  const fixture = !process.env.VERCEL && url?.startsWith("file:");
+  if (!fixture && (!url?.startsWith("libsql://") || !authToken)) {
+    throw Object.assign(
+      new Error(
+        "Set TURSO_DATABASE_URL and TURSO_AUTH_TOKEN in Vercel, then redeploy.",
+      ),
+      { status: 503 },
+    );
+  }
+  const client = createClient({ url, authToken });
+  await client.executeMultiple(schema);
+  return client;
+}
+
+async function handle(req, { params }) {
+  const { action } = await params;
+  const headers = { "Cache-Control": "private, no-store" };
+  const reply = (error, status) =>
+    Response.json({ error }, { headers, status });
+  const read = req.method === "GET";
+  if (
+    read
+      ? action !== "state"
+      : ![
+          "register",
+          "create",
+          "switch",
+          "join",
+          "hostRace",
+          "joinRace",
+          "cancelRace",
+          "begin",
+          "live",
+          "discard",
+          "finish",
+        ].includes(action)
+  )
+    return reply("Unknown route", 404);
+  if (
+    !read &&
+    (req.headers.get("x-turf") !== "1" ||
+      !req.headers.get("content-type")?.startsWith("application/json"))
+  )
+    return reply("Invalid request", 403);
+  const cookie = req.headers.get("cookie") || "";
+  let tx;
+  try {
+    const body = read ? undefined : await req.json();
+    const client = await (ready ??= connect().catch((err) => {
+      ready = undefined;
+      throw err;
+    }));
+    if (read && !cookie.includes("turf="))
+      return Response.json(null, { headers });
+    tx = await client.transaction(read ? "read" : "write");
+    const { result, session } = await service(tx)(
+      { headers: { cookie } },
+      action,
+      body,
+    );
+    await tx.commit();
+    if (session)
+      headers["Set-Cookie"] =
+        "turf=" +
+        session +
+        "; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000" +
+        (process.env.VERCEL ? "; Secure" : "");
+    return Response.json(result, { headers });
+  } catch (e) {
+    if (e instanceof SyntaxError) return reply("Invalid JSON", 400);
+    if (e.status === 401 && read) return Response.json(null, { headers });
+    if ([400, 401, 403, 404, 409, 503].includes(e.status))
+      return reply(e.message, e.status);
+    console.error("TURF database request failed", e.code || e.name);
+    return reply("Database unavailable. Check the server configuration.", 503);
+  } finally {
+    tx?.close();
+  }
+}
+export { handle as GET, handle as POST };

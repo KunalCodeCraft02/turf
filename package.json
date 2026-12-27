@@ -1,0 +1,36 @@
+{
+  "name": "turf",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "test": "tsc --noEmit && node --test tracking.test.mjs multiplayer.test.mjs cloud.test.mjs",
+    "dev": "node dev.mjs",
+    "build": "next build",
+    "start": "node server.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "module",
+  "dependencies": {
+    "@fontsource-variable/manrope": "^6.0.0",
+    "@fontsource/anton": "^6.0.1",
+    "@libsql/client": "^0.18.0",
+    "@types/leaflet": "^1.9.23",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "express": "^5.3.0",
+    "gsap": "^3.15.1",
+    "h3-js": "^4.5.0",
+    "leaflet": "^1.9.4",
+    "lucide-react": "^1.96.0",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.1.2"
+  },
+  "engines": {
+    "node": "24.x"
+  },
+  "private": true
+}
