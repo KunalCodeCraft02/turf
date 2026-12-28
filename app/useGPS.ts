@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { advance, empty, gap } from "./tracking";
+import { advance, empty, gap, replayNative } from "./tracking";
 
 declare global {
   interface Window {
@@ -31,13 +31,7 @@ export function useGPS(enabled: boolean, sport: number) {
         const fixes: number[][] = JSON.parse(native.read());
         if (fixes.length) {
           last = Date.now();
-          set((t) =>
-            fixes.reduce(
-              (v, [lat, lng, accuracy, time]) =>
-                advance(v, { xy: [lat, lng], accuracy, time }, sport, time),
-              t,
-            ),
-          );
+          set((t) => replayNative(t, fixes, sport));
         }
         if (error || Date.now() - last > 20000)
           lost(error || "Waiting for phone GPS…");
@@ -108,6 +102,7 @@ export function useGPS(enabled: boolean, sport: number) {
     };
   }, [enabled, sport, attempt]);
   return {
+    native: typeof window !== "undefined" && !!window.TurfGPS,
     track,
     retry: () => restart((x) => x + 1),
     reset: () => set(empty()),

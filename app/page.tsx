@@ -69,15 +69,17 @@ export default function App() {
     inspect(null);
     go("home");
   };
-  const [seconds, tick] = useState(0),
+  const [timerSeconds, tick] = useState(0),
     [running, run] = useState(false);
   const [located, setLocated] = useState(false);
   const [demo, preview] = useState(false);
-  const { track, reset, retry } = useGPS(
+  const { track, reset, retry, native } = useGPS(
     page === "active" && running && !demo,
     sport,
   );
-  const timing = running && (demo || track.locked);
+  const seconds =
+    native && !demo ? Math.floor((track.nativeMs ?? 0) / 1000) : timerSeconds;
+  const timing = running && (demo || (!native && track.locked));
   useEffect(() => {
     if (!running || demo || window.TurfGPS) return;
     let lock: WakeLockSentinel | undefined,
@@ -718,9 +720,13 @@ export default function App() {
                   {!demo && (
                     <div className="notice">
                       {online ? "● Live" : "Reconnecting…"} ·{" "}
-                      {mode > 0
-                        ? "Your crew sees your live blocks"
-                        : "GPS starts on tap · Keep screen open"}
+                      {native
+                        ? mode > 0
+                          ? "GPS works screen-off · Crew sees your blocks"
+                          : "Start GPS before locking your screen"
+                        : mode > 0
+                          ? "Your crew sees your live blocks"
+                          : "GPS starts on tap · Keep screen open"}
                     </div>
                   )}
                   <div className="sports">

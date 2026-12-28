@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { empty, advance, gap } from "./app/tracking.ts";
+import { empty, advance, gap, replayNative } from "./app/tracking.ts";
 
 function move(track, sec, meters, sport = 0, accuracy = 4) {
   return advance(
@@ -67,4 +67,40 @@ test("Kolhapur coarse fix is visible without scoring and precise recovery starts
   );
   assert.equal(back.meters, 0);
   assert.equal(back.segments.length, 2);
+});
+
+test("Android screen-off batches recover distance, time and territory without counting a pause", () => {
+  for (const sport of [0, 1, 2]) {
+    const step = [1.5, 3, 6][sport];
+    const samples = Array.from({ length: 301 }, (_, i) => [
+      16.705 + (i * step) / 111195,
+      74.243,
+      4,
+      100000 + i * 1000,
+    ]);
+    const batch = replayNative(empty(), samples, sport);
+    const live = samples.reduce(
+      (t, [lat, lng, accuracy, time]) =>
+        advance(t, { xy: [lat, lng], time, accuracy }, sport, time),
+      empty(),
+    );
+    assert.deepEqual(batch.cells, live.cells);
+    assert.deepEqual(batch.segments, live.segments);
+    assert.equal(batch.nativeMs, 300000);
+    assert.equal(batch.meters, live.meters);
+    assert.ok(batch.meters > 400);
+    const paused = gap(batch, "paused");
+    const result = replayNative(
+      paused,
+      [
+        [17, 74, 4, 410000],
+        [17.0001, 74, 4, 415000],
+      ],
+      sport,
+    );
+    assert.equal(result.nativeMs, 305000);
+    assert.equal(result.segments.length, 2);
+    assert.ok(result.meters - batch.meters < 12);
+    assert.equal(batch.segments.length, 1);
+  }
 });
