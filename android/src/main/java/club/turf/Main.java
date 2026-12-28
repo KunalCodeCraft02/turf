@@ -9,7 +9,7 @@ import static android.Manifest.permission.*;
 public class Main extends Activity {
  WebView web;
  boolean requested;
- static final String HOME="http://127.0.0.1:3210/";
+ static final String HOME="https://turf-psi.vercel.app/";
  public void onCreate(Bundle b){
   super.onCreate(b);
   web=new WebView(this);
@@ -19,17 +19,35 @@ public class Main extends Activity {
   web.getSettings().setDomStorageEnabled(true);
   web.getSettings().setAllowFileAccess(false);
   web.getSettings().setAllowContentAccess(false);
+  web.getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+  CookieManager.getInstance().setAcceptThirdPartyCookies(web,false);
   web.setWebViewClient(new WebViewClient(){
-   public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return !r.getUrl().toString().startsWith(HOME);}
+   public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return !r.isForMainFrame() || !r.getUrl().toString().startsWith(HOME);}
   });
   web.addJavascriptInterface(new Bridge(),"TurfGPS");web.loadUrl(HOME);
  }
  void launch(){
   if(!requested)return;
   if(checkSelfPermission(ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED){Recorder.status="Allow precise location, then pause and resume";return;}
+  if (!getSystemService(android.location.LocationManager.class).isLocationEnabled()){
+    Recorder.status="Enable phone location, then retry GPS";return;
+  }
   try {startForegroundService(new Intent(this,Recorder.class));}catch(Exception e){Recorder.status="Open TURF to start GPS";}
  }
- public void onRequestPermissionsResult(int code,String[] names,int[] result){if(code==5)launch();}
+ public void onRequestPermissionsResult(int code,String[] names,int[] result){
+  super.onRequestPermissionsResult(code,names,result);
+  if(code==5)launch();
+ }
+ @Override protected void onResume(){
+  super.onResume();
+  web.onResume();
+  web.evaluateJavascript("document.dispatchEvent(new Event('visibilitychange'))",null);
+ }
+ @Override protected void onPause(){
+  web.onPause();
+  CookieManager.getInstance().flush();
+  super.onPause();
+ }
  void halt(){requested=false;stopService(new Intent(this,Recorder.class));}
  byte[] export;
  boolean afterSaveShare;
@@ -51,8 +69,8 @@ public class Main extends Activity {
   }
 
   @JavascriptInterface public void begin(){runOnUiThread(()->{
-   requested=true;Recorder.drain();Recorder.status="";
-   if(checkSelfPermission(ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED)launch();
+   requested=true;Recorder.startBuffer();
+   if(checkSelfPermission(ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED && (Build.VERSION.SDK_INT<33 || checkSelfPermission(POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED))launch();
    else requestPermissions(Build.VERSION.SDK_INT>=33?new String[]{ACCESS_COARSE_LOCATION,ACCESS_FINE_LOCATION,POST_NOTIFICATIONS}:new String[]{ACCESS_COARSE_LOCATION,ACCESS_FINE_LOCATION},5);
   });}
   @JavascriptInterface public String read(){return Recorder.drain();}
