@@ -71,3 +71,18 @@ test("goals affect meals and feedback trains shared ingredient preferences witho
   assert.deepEqual(revised.menu.slice(0, 4), p.menu.slice(0, 4));
   assert.notDeepEqual(revised.menu, generate(skip, 0, 4).menu);
 });
+
+test("nutrition covers all dishes, includes sides and updates after a swap", async () => {
+  const { dayNutrition, foods } = await import("./app/indoor/plan.ts");
+  for (const f of foods) assert.ok(f.grams > 0 && f.kcal > 0 && f.protein > 0);
+  const plan = { menu: [0, 9, 22, 10, 1, 10, 23, 11], gain: true };
+  const first = dayNutrition(plan, 0);
+  assert.equal(first.kcal, 390 + 495 + 130 + 250 + 545 + 135);
+  assert.equal(first.protein, 18 + 19 + 3 + 9 + 21 + 3);
+  assert.equal(first.meals[1].grams, 540);
+  assert.notEqual(first.kcal, dayNutrition(plan, 1).kcal);
+  plan.menu[0] = 1;
+  assert.equal(dayNutrition(plan, 0).kcal, first.kcal + 15);
+  plan.gain = false;
+  assert.equal(dayNutrition(plan, 0).meals[3].kcal, 585);
+});

@@ -1,3 +1,4 @@
+import { loading } from "./actionLoading";
 import { useEffect, useState, useRef } from "react";
 import { Download, RotateCcw, Share2 } from "lucide-react";
 import type { Point } from "./tracking";
@@ -156,7 +157,9 @@ export function Replay({ item }: { item: Summary }) {
       );
       return;
     }
+    const done = loading("Preparing your card", 150);
     ref.current!.toBlob(async (blob) => {
+      done();
       if (!blob) return;
       const file = new File([blob], "TURF-" + item.day + ".png", {
         type: "image/png",

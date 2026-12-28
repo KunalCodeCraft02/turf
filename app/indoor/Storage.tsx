@@ -1,3 +1,4 @@
+import Skeleton from "../Skeleton";
 import { useEffect, useState, useRef } from "react";
 import { request } from "../network";
 import type { Data } from "./Indoor";
@@ -153,6 +154,7 @@ export default function Storage({ user, exit, children }: Props) {
         </button>
       </div>
     );
+  if (!data && !message) return <Skeleton indoor />;
   if (!data)
     return (
       <div className="gym">

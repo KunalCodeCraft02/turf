@@ -243,9 +243,9 @@ footer > .sports {
 }
 .hero canvas {
   position: absolute;
-  right: -3%;
-  width: 47%;
-  top: 11%;
+  right: -9%;
+  width: 60%;
+  top: 9%;
   filter: hue-rotate(var(--hue, 0deg));
   mask-image: linear-gradient(90deg, transparent, #000 42%);
 }
@@ -716,22 +716,119 @@ nav:has(button:nth-child(4)) button {
 }
 
 .profile-dialog {
-  width:min(370px,92vw);
-  padding:22px;
-  border:1px solid #ffffff24;
-  border-radius:24px;
-  background:#101611;
-  color:#f4f7f2;
-  overflow-wrap:anywhere;
+  width: min(370px, 92vw);
+  padding: 22px;
+  border: 1px solid #ffffff24;
+  border-radius: 24px;
+  background: #101611;
+  color: #f4f7f2;
+  overflow-wrap: anywhere;
 }
-.profile-dialog::backdrop {background:#000b;backdrop-filter:blur(6px)}
+.profile-dialog::backdrop {
+  background: #000b;
+  backdrop-filter: blur(6px);
+}
 .logout-btn {
-  background:#ff786312;
-  color:#ffad9d;
-  border:1px solid #ffad9d42;
-  margin:12px 0;
-  justify-content:center;
-  padding:13px;
+  background: #ff786312;
+  color: #ffad9d;
+  border: 1px solid #ffad9d42;
+  margin: 12px 0;
+  justify-content: center;
+  padding: 13px;
 }
-.gym .profile-dialog h2 {font-size:32px}
-.gym .profile-dialog p {margin:14px 0}
+.gym .profile-dialog h2 {
+  font-size: 32px;
+}
+.gym .profile-dialog p {
+  margin: 14px 0;
+}
+
+.shimmer {
+  --tone: var(--lime);
+  gap: 14px;
+}
+.shimmer header {
+  margin: 0;
+}
+.shimmer.meal-load {
+  display: grid;
+  padding-top: 10px;
+}
+.shimmer .ghost {
+  position: relative;
+  overflow: hidden;
+  background: #121a15;
+  border: 1px solid #ffffff0b;
+  border-radius: 20px;
+}
+.shimmer .ghost:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    108deg,
+    transparent 25%,
+    #d4ffbc10,
+    transparent 75%
+  );
+  animation: loadingSweep 1.45s ease infinite;
+}
+.shimmer .avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+}
+.shimmer .lead,
+.shimmer .row-load {
+  display: grid;
+  align-content: center;
+  gap: 12px;
+  padding: 18px;
+}
+.shimmer .lead {
+  min-height: 155px;
+  background: linear-gradient(120deg, #121912, #1a2818);
+}
+.shimmer .ghost i {
+  display: block;
+  background: #ffffff10;
+  height: 12px;
+  border-radius: 8px;
+  width: 43%;
+}
+.shimmer .ghost i:nth-child(2) {
+  width: 75%;
+  height: 19px;
+}
+.shimmer .lead i:nth-child(2) {
+  height: 38px;
+  width: 58%;
+}
+.shimmer .tabs-load {
+  height: 52px;
+  border-radius: 30px;
+}
+.shimmer .map-load {
+  flex: 1;
+  min-height: 130px;
+}
+@keyframes loadingSweep {
+  to {
+    transform: translateX(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shimmer .ghost:after {
+    animation: none;
+  }
+}
+body:has(.action-loader[open]) {overflow:hidden}
+dialog.action-loader {
+ position:fixed; inset:0; margin:auto; padding:0; border:none;
+ width:min(78vw,285px);background:transparent;color:#b7ff00;text-align:center;
+}
+dialog.action-loader:not([open]){display:none}
+.action-loader::backdrop {background:rgba(5,9,6,.95);backdrop-filter:blur(7px)}
+.action-loader canvas {display:block;width:100%;height:auto}
+.action-loader strong {display:block;font:800 15px "Manrope Variable",sans-serif; padding:14px 0 28px}

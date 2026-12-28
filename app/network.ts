@@ -34,12 +34,39 @@ export type Snapshot = Member & {
     id: string;
   }[];
 };
+import { loading } from "./actionLoading";
+const labels: Record<string, string> = {
+  register: "Setting up your profile",
+  mealPlan: "Building your meal plan",
+  saveIndoor: "Saving progress",
+  logout: "Logging out",
+  switch: "Switching maps",
+  join: "Joining group",
+  create: "Creating group",
+  begin: "Starting session",
+  finish: "Saving session",
+  discard: "Discarding session",
+  hostRace: "Creating race",
+  joinRace: "Joining race",
+  cancelRace: "Cancelling race",
+};
 export async function request(action: string, data?: object) {
+  const stop = labels[action]
+    ? loading(labels[action], action === "saveIndoor" ? 400 : 0)
+    : undefined;
+  try {
+    return await send(action, data);
+  } finally {
+    stop?.();
+  }
+}
+async function send(action: string, data?: object) {
   const response = await fetch(
     "/api/" + action,
     data
       ? {
           method: "POST",
+          ...(labels[action] ? { signal: AbortSignal.timeout(60000) } : {}),
           headers: { "Content-Type": "application/json", "X-Turf": "1" },
           body: JSON.stringify(data),
         }

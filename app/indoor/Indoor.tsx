@@ -1,3 +1,4 @@
+import { Waiting } from "../ActionLoader";
 import { useState, useEffect } from "react";
 import dynamic from "next/dynamic";
 import {
@@ -30,7 +31,7 @@ import Meals from "./Meals";
 import "./gym.css";
 const Model = dynamic(() => import("./Model"), {
   ssr: false,
-  loading: () => <div className="studio">Loading demonstration…</div>,
+  loading: () => <Waiting label="Loading demonstration" />,
 });
 import Storage from "./Storage";
 export type Data = {

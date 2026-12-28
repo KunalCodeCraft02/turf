@@ -1,3 +1,4 @@
+import { loading } from "./actionLoading";
 import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import { cellToBoundary, cellToLatLng, latLngToCell } from "h3-js";
@@ -48,7 +49,7 @@ export default function StreetMap({
   const [preview, show] = useState<Fix>();
   const [message, hint] = useState("");
   const fix = active ? approximate : preview;
-  const locate = () => {
+  const locate = (manual = false) => {
     if (window.TurfGPS) {
       hint("Start a session to locate with phone GPS");
       return;
@@ -58,8 +59,15 @@ export default function StreetMap({
       return;
     }
     hint("Locating…");
+    const stop = manual ? loading("Finding your location") : () => {};
+    const timer = setTimeout(stop, 16000);
+    function done() {
+      clearTimeout(timer);
+      stop();
+    }
     navigator.geolocation.getCurrentPosition(
       ({ coords: c, timestamp }) => {
+        done();
         onLocate?.(true);
         show({
           xy: [c.latitude, c.longitude],
@@ -71,12 +79,14 @@ export default function StreetMap({
             accuracyLabel(c.accuracy),
         );
       },
-      (err) =>
+      (err) => {
+        done();
         hint(
           err.code === 1
             ? "Allow location in your browser"
             : "Location unavailable · tap to retry",
-        ),
+        );
+      },
       { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 },
     );
   };
@@ -337,7 +347,7 @@ export default function StreetMap({
           aria-label={active ? "Follow my location" : "Find my location"}
           onClick={() => {
             follow.current = true;
-            if (!active) locate();
+            if (!active) locate(true);
             else if (fix) zoomToFix(fix);
             else if (point) map.current!.setView(point, 17);
           }}

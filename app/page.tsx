@@ -1,4 +1,5 @@
 "use client";
+import { Waiting } from "./ActionLoader";
 import { useEffect, useState, useRef, CSSProperties } from "react";
 import {
   ArrowRight,
@@ -18,16 +19,20 @@ import {
   Layers,
   UserRound,
 } from "lucide-react";
+import Skeleton from "./Skeleton";
 import dynamic from "next/dynamic";
 import { useGPS } from "./useGPS";
-const Indoor = dynamic(() => import("./indoor/Indoor"), { ssr: false });
+const Indoor = dynamic(() => import("./indoor/Indoor"), {
+  ssr: false,
+  loading: () => <Waiting label="Opening indoor" />,
+});
 const StreetMap = dynamic(() => import("./StreetMap"), { ssr: false });
 import { request, useNetwork, palette } from "./network";
 import { Replay, remember, type Summary } from "./Replay";
 import { Race } from "./Race";
 import gsap from "gsap";
 import Logout from "./Logout";
-import Trainer from "./Trainer";
+import Athlete from "./Athlete";
 import Course, { length } from "./Course";
 
 const sports = ["Walk", "Run", "Cycle"],
@@ -352,6 +357,12 @@ export default function App() {
     "profile",
     "crew",
   ].includes(page);
+  if (page === "load")
+    return (
+      <main>
+        <Skeleton />
+      </main>
+    );
   if (page === "indoor" && world)
     return (
       <main style={{ "--tone": "#b7ff00" } as CSSProperties}>
@@ -454,7 +465,7 @@ export default function App() {
         {page === "name" && (
           <>
             <div className="art enter welcome-art">
-              <Trainer />
+              <Athlete />
               <small>+ &nbsp; 01</small>
               <small>+ </small>
             </div>
@@ -479,7 +490,7 @@ export default function App() {
           <section className="menu">
             {title("Pick your", "playground")}
             <div className="art mini">
-              <Trainer />
+              <Athlete />
             </div>
             <button className="choice enter" onClick={() => go("mode")}>
               <Mountain />
@@ -568,7 +579,7 @@ export default function App() {
         {(active || page === "home") && (
           <>
             <article className="hero enter">
-              <Trainer />
+              <Athlete sport={sport} />
               <small>
                 {active
                   ? running
@@ -795,7 +806,7 @@ export default function App() {
                 <Replay item={last} />
               ) : (
                 <>
-                  <Trainer />
+                  <Athlete />
                   {title("+" + blocks(last.blocks), "claimed")}
                 </>
               )}

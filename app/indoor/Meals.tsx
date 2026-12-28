@@ -3,6 +3,7 @@ import { useState, useEffect, useRef } from "react";
 import { ArrowRight, Heart, RefreshCw, Settings2 } from "lucide-react";
 import {
   foods,
+  dayNutrition,
   patterns,
   filters,
   learn,
@@ -73,6 +74,7 @@ export default function Meals({
     );
     fail("");
     wait(true);
+    window.scrollTo(0, 0);
     try {
       const result = ai
         ? await request("mealPlan", { plan: base, adult })
@@ -88,6 +90,7 @@ export default function Meals({
       wait(false);
     }
   }
+
   if (editing || !plan)
     return (
       <>
@@ -210,6 +213,7 @@ export default function Meals({
     plan.week === week && plan.gain === gain
       ? plan
       : generate({ ...plan, gain }, week);
+  const nutrition = dayNutrition(current, index);
   return (
     <>
       <div className="line">
@@ -237,25 +241,40 @@ export default function Meals({
             : "Local plan"}
       </small>
       {calendar}
-      <button
-        className="bare"
-        onClick={() => {
-          fail("");
-          set(current);
-          edit(true);
-          window.scrollTo(0, 0);
-        }}
+      <section
+        className="fuel-total"
+        aria-label="Estimated daily nutrition"
+        key={index}
       >
-        Rebuild this week <RefreshCw size={16} />
-      </button>
-      <p>
-        {gain
-          ? "Try adding an extra portion of your snack between meals, or add seeds or olive oil to a dish for more energy."
-          : "Include protein with each main meal and fill about half your plate with vegetables at lunch and dinner."}
-      </p>
+        <small>Day {index + 1} / Estimated total</small>
+        <div className="fuel-values">
+          <div>
+            <strong>{nutrition.kcal.toLocaleString("en-IN")}</strong> kcal
+          </div>
+          <div>
+            <strong>{nutrition.protein}</strong> g protein
+          </div>
+        </div>
+        <p>4 meals · Includes sides</p>
+      </section>
+      <div className="line">
+        <h3>Your meals</h3>
+        <button
+          className="bare"
+          onClick={() => {
+            fail("");
+            set(current);
+            edit(true);
+            window.scrollTo(0, 0);
+          }}
+        >
+          Rebuild this week <RefreshCw size={16} />
+        </button>
+      </div>
       {labels.map((l, j) => {
         const i = index * 4 + j,
-          id = current.menu[i];
+          id = current.menu[i],
+          meal = nutrition.meals[j];
         function feedback(like: boolean) {
           const next = learn(current, id, like);
           const menu = [...current.menu];
@@ -277,44 +296,50 @@ export default function Meals({
           );
         }
         return (
-          <div className="line tile" key={l}>
-            <div className="stretch">
+          <article className="tile fuel-card" key={l}>
+            <div className="line">
               <small>
                 {current.times[j]} / {l}
               </small>
-              <div>{foods[id].name}</div>
-              {(j === 1 || j === 3) && (
-                <p>
-                  {gain
-                    ? "Add a side of " +
-                      (j === 1 ? "rice" : "roasted sweet potato")
-                    : "Pair with " +
-                      (j === 1 ? "cucumber salad" : "steamed vegetables")}
-                </p>
-              )}
+              <button
+                className="bare"
+                aria-label={"Like " + l}
+                disabled={current.weights["dish" + id] > 0}
+                onClick={() => feedback(true)}
+              >
+                <Heart
+                  fill={
+                    current.weights["dish" + id] > 0 ? "currentColor" : "none"
+                  }
+                />
+              </button>
+              <button
+                className="bare"
+                aria-label={"Swap " + l}
+                onClick={() => feedback(false)}
+              >
+                <RefreshCw />
+              </button>
             </div>
-            <button
-              className="bare"
-              aria-label={"Like " + l}
-              disabled={current.weights["dish" + id] > 0}
-              onClick={() => feedback(true)}
-            >
-              <Heart
-                fill={
-                  current.weights["dish" + id] > 0 ? "currentColor" : "none"
-                }
-              />
-            </button>
-            <button
-              className="bare"
-              aria-label={"Swap " + l}
-              onClick={() => feedback(false)}
-            >
-              <RefreshCw />
-            </button>
-          </div>
+            <div className="dish">{foods[id].name}</div>
+            {meal.side && (
+              <p>
+                + {meal.side.grams} g {meal.side.name}
+              </p>
+            )}
+            <div className="fuel-details">
+              <span>{meal.grams} g serving</span>
+              <b>≈ {meal.kcal} kcal</b>
+              <b>{meal.protein} g protein</b>
+            </div>
+          </article>
         );
       })}
+      <p>
+        Estimates assume one prepared serving per dish. Ingredients, oil and
+        portion sizes change the numbers. These totals are not personal intake
+        targets.
+      </p>
       <p role="status">
         <em>{notice}</em>
       </p>

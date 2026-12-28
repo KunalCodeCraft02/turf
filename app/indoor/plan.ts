@@ -109,39 +109,58 @@ export const countWeek = (
 // Each entry declares the ingredients used for filtering and shared taste features.
 export const filters = ["Dairy", "Wheat", "Soy", "Peanuts"];
 export const patterns = ["Plant-based", "Vegetarian", "With eggs", "Omnivore"];
-export const foods = [
-  ["Moong chilla, tomato chutney & orange", "moong lentils fruit"],
-  ["Vegetable poha with cooked peas & sprouts", "rice peas lentils"],
-  ["Idli with vegetable sambar", "rice lentils sambar"],
-  ["Besan pancakes with spinach & guava", "chana greens fruit"],
-  ["Bajra upma with chickpeas & carrots", "millet chana"],
-  ["Ragi dosa & mixed dal", "millet lentils"],
-  ["Oats with curd, banana & seeds", "dairy oats fruit"],
-  ["Egg bhurji with wholemeal toast & tomato", "egg wheat"],
-  ["Tofu scramble & jowar roti", "soy millet"],
-  ["Rajma, rice & cucumber salad", "beans rice"],
-  ["Chana masala, jowar bhakri & cabbage", "chana millet"],
-  ["Moong khichdi with spinach & carrots", "moong rice greens"],
-  ["Matki usal, rice & koshimbir", "beans rice"],
-  ["Masoor dal, bajra roti & okra", "lentils millet"],
-  ["Rice, sambar & green beans", "rice lentils sambar"],
-  ["Chickpea pulao & carrot salad", "rice chana"],
-  ["Black-eyed peas, jowar roti & pumpkin", "beans millet"],
-  ["Palak paneer, chapati & cucumber", "greens dairy wheat"],
-  ["Tofu, rice & stir-fried vegetables", "soy rice"],
-  ["Egg curry, chapati & green beans", "egg wheat"],
-  ["Grilled chicken, rice & mixed greens", "meat rice greens"],
-  ["Fish curry, rice & cabbage", "meat rice fish"],
-  ["Banana & roasted chana", "fruit chana"],
-  ["Guava & pumpkin seeds", "fruit seeds"],
-  ["Sweet potato & lemon chickpeas", "chana potato"],
-  ["Corn, cucumber & cooked moong chaat", "moong corn"],
-  ["Apple & peanut butter", "fruit peanuts"],
-  ["Curd with banana & flax", "fruit dairy"],
-  ["Boiled egg & orange", "egg fruit"],
-  ["Steamed edamame & lime", "soy beans"],
-  ["Dates & sunflower seeds", "fruit seeds"],
-].map(([name, tags], id) => ({
+// Approximate prepared serving mass (g), energy (kcal) and protein (g).
+// Keep IDs stable because saved weeks refer to positions in this catalog.
+export const foods = (
+  [
+    [
+      "Moong chilla, tomato chutney & orange",
+      "moong lentils fruit",
+      340,
+      390,
+      18,
+    ],
+    [
+      "Vegetable poha with cooked peas & sprouts",
+      "rice peas lentils",
+      330,
+      405,
+      13,
+    ],
+    ["Idli with vegetable sambar", "rice lentils sambar", 360, 355, 13],
+    ["Besan pancakes with spinach & guava", "chana greens fruit", 320, 395, 17],
+    ["Bajra upma with chickpeas & carrots", "millet chana", 325, 420, 15],
+    ["Ragi dosa & mixed dal", "millet lentils", 350, 435, 16],
+    ["Oats with curd, banana & seeds", "dairy oats fruit", 325, 420, 15],
+    ["Egg bhurji with wholemeal toast & tomato", "egg wheat", 260, 410, 21],
+    ["Tofu scramble & jowar roti", "soy millet", 300, 425, 22],
+    ["Rajma, rice & cucumber salad", "beans rice", 440, 495, 19],
+    ["Chana masala, jowar bhakri & cabbage", "chana millet", 405, 545, 21],
+    ["Moong khichdi with spinach & carrots", "moong rice greens", 430, 470, 17],
+    ["Matki usal, rice & koshimbir", "beans rice", 420, 485, 19],
+    ["Masoor dal, bajra roti & okra", "lentils millet", 420, 515, 20],
+    ["Rice, sambar & green beans", "rice lentils sambar", 440, 460, 15],
+    ["Chickpea pulao & carrot salad", "rice chana", 395, 505, 17],
+    ["Black-eyed peas, jowar roti & pumpkin", "beans millet", 410, 490, 19],
+    ["Palak paneer, chapati & cucumber", "greens dairy wheat", 400, 570, 24],
+    ["Tofu, rice & stir-fried vegetables", "soy rice", 420, 515, 25],
+    ["Egg curry, chapati & green beans", "egg wheat", 400, 515, 22],
+    ["Grilled chicken, rice & mixed greens", "meat rice greens", 400, 530, 42],
+    ["Fish curry, rice & cabbage", "meat rice fish", 410, 535, 31],
+    ["Banana & roasted chana", "fruit chana", 160, 250, 9],
+    ["Guava & pumpkin seeds", "fruit seeds", 190, 215, 10],
+    ["Sweet potato & lemon chickpeas", "chana potato", 230, 265, 10],
+    ["Corn, cucumber & cooked moong chaat", "moong corn", 250, 215, 10],
+    ["Apple & peanut butter", "fruit peanuts", 180, 230, 6],
+    ["Curd with banana & flax", "fruit dairy", 280, 260, 10],
+    ["Boiled egg & orange", "egg fruit", 200, 150, 8],
+    ["Steamed edamame & lime", "soy beans", 155, 185, 18],
+    ["Dates & sunflower seeds", "fruit seeds", 65, 245, 7],
+  ] satisfies [string, string, number, number, number][]
+).map(([name, tags, grams, kcal, protein], id) => ({
+  grams,
+  kcal,
+  protein,
   name,
   tags: tags.split(" "),
   id,
@@ -208,4 +227,36 @@ export function generate(p: Plan, week: number, keep = 0) {
   const menu = p.menu.slice(0, keep);
   for (let i = keep; i < 28; i++) menu.push(choose({ ...p, week }, i, menu));
   return { ...p, week, menu, source: "local" as const };
+}
+
+export function dayNutrition(plan: Plan, index: number) {
+  const meals = plan.menu.slice(index * 4, index * 4 + 4).map((id, slot) => {
+    const food = foods[id];
+    const side =
+      slot === 1
+        ? plan.gain
+          ? { name: "cooked rice", grams: 100, kcal: 130, protein: 3 }
+          : { name: "cucumber salad", grams: 100, kcal: 20, protein: 1 }
+        : slot === 3
+          ? plan.gain
+            ? {
+                name: "roasted sweet potato",
+                grams: 150,
+                kcal: 135,
+                protein: 3,
+              }
+            : { name: "steamed vegetables", grams: 100, kcal: 40, protein: 2 }
+          : null;
+    return {
+      side,
+      grams: food.grams + (side?.grams ?? 0),
+      kcal: food.kcal + (side?.kcal ?? 0),
+      protein: food.protein + (side?.protein ?? 0),
+    };
+  });
+  return {
+    meals,
+    kcal: meals.reduce((sum, m) => sum + m.kcal, 0),
+    protein: meals.reduce((sum, m) => sum + m.protein, 0),
+  };
 }

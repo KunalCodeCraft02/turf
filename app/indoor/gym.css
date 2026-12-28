@@ -292,3 +292,87 @@
     rotate: -36deg;
   }
 }
+.gym .box,
+.gym .watch {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0;
+}
+.gym .box svg {
+  display: block;
+  stroke-width: 2.6;
+}
+.gym .fuel-total {
+  padding: 17px 18px;
+  border: 1px solid #b7ff0024;
+  border-radius: 22px;
+  background:
+    radial-gradient(ellipse at top right, #364b16, transparent 75%), #141e13;
+  animation: rise 0.3s both;
+}
+.gym .fuel-total p {
+  margin: 9px 0 0;
+  font-size: 12px;
+}
+.fuel-values {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 12px;
+  color: #d3dfc8;
+}
+.fuel-values strong {
+  font: 400 clamp(30px, 9vw, 39px)/1.2 Anton;
+  color: white;
+}
+.fuel-values div:last-child {
+  padding-left: 14px;
+  border-left: 1px solid #ffffff33;
+}
+.fuel-values div:last-child strong {
+  color: var(--lime);
+}
+.gym .fuel-card {
+  padding: 8px 15px 14px;
+  margin: 0 0 10px;
+  border-radius: 18px;
+}
+.gym .fuel-card small {
+  margin-right: auto;
+}
+.gym .fuel-card .bare {
+  justify-content: center;
+  width: 36px;
+}
+.gym .fuel-card .dish {
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.35;
+}
+.fuel-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  color: #b4bdb4;
+  font-size: 12px;
+  margin-top: 12px;
+  border-top: 1px solid #ffffff12;
+  padding-top: 11px;
+}
+.fuel-details b {
+  color: #f4f7f2;
+}
+.fuel-details b:last-child {
+  color: var(--lime);
+}
+@media (max-width: 365px) {
+  .fuel-values strong {
+    display: block;
+  }
+  .fuel-details {
+    font-size: 11px;
+    column-gap: 8px;
+  }
+}
