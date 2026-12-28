@@ -31,6 +31,7 @@ async function handle(req, { params }) {
     read
       ? !["state", "indoor"].includes(action)
       : ![
+          "logout",
           "saveIndoor",
           "register",
           "create",
@@ -69,11 +70,12 @@ async function handle(req, { params }) {
       body,
     );
     await tx.commit();
-    if (session)
+    if (session !== undefined)
       headers["Set-Cookie"] =
         "turf=" +
         session +
-        "; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000" +
+        "; Path=/; HttpOnly; SameSite=Lax; Max-Age=" +
+        (session ? 31536000 : 0) +
         (process.env.VERCEL ? "; Secure" : "");
     return Response.json(result, { headers });
   } catch (e) {

@@ -25,6 +25,7 @@ import {
   countWeek,
   type Plan,
 } from "./plan";
+import Logout from "../Logout";
 import Meals from "./Meals";
 import "./gym.css";
 const Model = dynamic(() => import("./Model"), {
@@ -101,15 +102,27 @@ function Badge({ score, week }: { score: number; week: number }) {
 }
 export default function Indoor({
   user,
+  name,
   exit,
 }: {
   user: string;
+  name: string;
   exit: () => void;
 }) {
   return (
     <Storage key={user} user={user} exit={exit}>
       {(data, save, status) => (
-        <Training data={data} save={save} status={status} exit={exit} />
+        <Training
+          data={data}
+          save={save}
+          status={
+            <div className="line">
+              {status}
+              <Logout user={user} name={name} indoor />
+            </div>
+          }
+          exit={exit}
+        />
       )}
     </Storage>
   );

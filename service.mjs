@@ -161,6 +161,15 @@ export function service(db, clock = Date.now) {
         return await state({ id, name, active: id });
       }
       const p = await player(req);
+      if (action === "logout") {
+        check(b.player === p.id, "Profile changed. Reload TURF.", 409);
+        await run("UPDATE players SET secret=NULL WHERE id=?", p.id);
+        await run("DELETE FROM starts WHERE player=?", p.id);
+        await run("DELETE FROM previews WHERE player=?", p.id);
+        session = "";
+        notify(p.active);
+        return { signedOut: true };
+      }
       if (["create", "join", "switch"].includes(action)) {
         let target = b.room || p.id;
         if (action === "create") {

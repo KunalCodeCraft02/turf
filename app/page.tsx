@@ -26,6 +26,7 @@ import { request, useNetwork, palette } from "./network";
 import { Replay, remember, type Summary } from "./Replay";
 import { Race } from "./Race";
 import gsap from "gsap";
+import Logout from "./Logout";
 import Orbit from "./Orbit";
 import Course, { length } from "./Course";
 
@@ -157,6 +158,14 @@ export default function App() {
     }, box);
     return () => ctx.revert();
   }, [page]);
+  useEffect(() => {
+    function signedOut(e: StorageEvent) {
+      if (e.key === "turf-logout" && e.newValue === world?.id)
+        location.replace(location.pathname);
+    }
+    window.addEventListener("storage", signedOut);
+    return () => window.removeEventListener("storage", signedOut);
+  }, [world?.id]);
   const mode = world?.r.mode ?? -1,
     group = mode > 0 ? world!.r.name : "",
     name = world?.name || "";
@@ -329,6 +338,7 @@ export default function App() {
     return (
       <main style={{ "--tone": "#b7ff00" } as CSSProperties}>
         <Indoor
+          name={world.name}
           user={world.id}
           exit={() => {
             localStorage.removeItem("gym-open:" + world.id);
@@ -910,6 +920,7 @@ export default function App() {
               </div>
               <ArrowRight />
             </button>
+            {world && <Logout user={world.id} name={name} />}
             {replay ? (
               <>
                 <Replay key={replay.id} item={replay} />

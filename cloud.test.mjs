@@ -129,4 +129,15 @@ test("Indoor API saves private progress, computed badges and food preferences in
   data.plan.menu[0] = 999;
   assert.equal((await call("saveIndoor", a, payload)).status, 400);
   assert.equal((await (await call("indoor", a)).json()).revision, 2);
+  assert.equal((await call("logout", b, { player })).status, 409);
+  const logout = await call("logout", a, { player });
+  assert.equal(logout.status, 200);
+  assert.match(logout.headers.get("set-cookie"), /turf=;.*Max-Age=0/);
+  assert.equal((await call("indoor", a)).status, 401);
+  assert.equal(await (await call("state", a)).json(), null);
+  assert.equal((await call("indoor", b)).status, 200);
+  assert.notEqual(
+    (await (await call("register", a, { name: "Test" })).json()).id,
+    player,
+  );
 });

@@ -96,7 +96,14 @@ export function createApp(path, clock = Date.now) {
     if (!req.is("application/json") || req.get("x-turf") !== "1")
       return res.status(403).json({ error: "Invalid origin" });
     const { result, session, events } = await dispatch(req, req.params.action);
-    if (session)
+    if (session === "")
+      res.clearCookie("turf", {
+        path: "/",
+        httpOnly: true,
+        sameSite: "lax",
+        secure: req.secure || process.env.SECURE_COOKIE === "1",
+      });
+    else if (session)
       res.cookie("turf", session, {
         httpOnly: true,
         sameSite: "lax",

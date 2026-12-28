@@ -711,3 +711,24 @@ nav:has(button:nth-child(4)) button {
   padding: 6px 0;
   color: var(--lime);
 }
+
+.profile-dialog {
+  width:min(370px,92vw);
+  padding:22px;
+  border:1px solid #ffffff24;
+  border-radius:24px;
+  background:#101611;
+  color:#f4f7f2;
+  overflow-wrap:anywhere;
+}
+.profile-dialog::backdrop {background:#000b;backdrop-filter:blur(6px)}
+.logout-btn {
+  background:#ff786312;
+  color:#ffad9d;
+  border:1px solid #ffad9d42;
+  margin:12px 0;
+  justify-content:center;
+  padding:13px;
+}
+.gym .profile-dialog h2 {font-size:32px}
+.gym .profile-dialog p {margin:14px 0}
