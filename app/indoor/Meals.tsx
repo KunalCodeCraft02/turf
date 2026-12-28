@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { request } from "../network";
+import { useState, useEffect, useRef } from "react";
 import { ArrowRight, Heart, RefreshCw, Settings2 } from "lucide-react";
 import {
   foods,
@@ -12,6 +13,7 @@ import {
 
 const labels = ["Breakfast", "Lunch", "Snack", "Dinner"];
 export default function Meals({
+  age,
   plan,
   week,
   gain,
@@ -19,6 +21,7 @@ export default function Meals({
   calendar,
   index,
 }: {
+  age: number | null;
   plan?: Plan;
   week: number;
   gain: boolean;
@@ -41,6 +44,50 @@ export default function Meals({
   const valid = draft.times.every(
     (t, i) => t && (!i || t > draft.times[i - 1]),
   );
+  const [busy, wait] = useState(false);
+  const [adult, confirm] = useState(age != null && age >= 18);
+  const [error, fail] = useState("");
+  const active = useRef(false);
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
+  if (age != null && age < 18)
+    return (
+      <>
+        <small>Meal coach</small>
+        <h2>Meal planning</h2>
+        <p>
+          This weight-focused planner is designed for adults. For personalised
+          meal advice, talk with a parent or guardian and a qualified dietitian.
+        </p>
+      </>
+    );
+  async function build(ai: boolean) {
+    if (!valid || !adult || busy) return;
+    const base = generate(
+      { ...draft, gain, weights: plan?.weights || {} },
+      week,
+    );
+    fail("");
+    wait(true);
+    try {
+      const result = ai
+        ? await request("mealPlan", { plan: base, adult })
+        : null;
+      if (!active.current) return;
+      save(ai ? { ...base, menu: result.menu, source: "groq" } : base);
+      edit(false);
+      say("");
+      window.scrollTo(0, 0);
+    } catch (e) {
+      fail((e as Error).message);
+    } finally {
+      wait(false);
+    }
+  }
   if (editing || !plan)
     return (
       <>
@@ -52,87 +99,111 @@ export default function Meals({
           Meal ideas for adults. For allergies, medical diets or unintentional
           weight changes, seek personalised advice. Check ingredients yourself.
         </p>
-        <h3>01　How do you eat?</h3>
-        <div className="chips">
-          {patterns.map((label, i) => (
-            <button
-              key={i}
-              aria-pressed={draft.pattern === i}
-              onClick={() => set({ ...draft, pattern: i })}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        <h3>02　Anything to skip?</h3>
-        <div className="chips">
-          {filters.map((label) => {
-            const t = label.toLowerCase(),
-              on = draft.avoid.includes(t);
-            return (
+        <fieldset
+          disabled={busy}
+          style={{ padding: 0, border: 0, margin: 0, minWidth: 0 }}
+        >
+          <h3>01　How do you eat?</h3>
+          <div className="chips">
+            {patterns.map((label, i) => (
               <button
-                key={t}
-                aria-pressed={on}
-                onClick={() =>
-                  set({
-                    ...draft,
-                    avoid: on
-                      ? draft.avoid.filter((x) => x !== t)
-                      : [...draft.avoid, t],
-                  })
-                }
+                key={i}
+                aria-pressed={draft.pattern === i}
+                onClick={() => set({ ...draft, pattern: i })}
               >
                 {label}
               </button>
-            );
-          })}
-        </div>
-        <h3>03　When do you usually eat?</h3>
-        <div className="times">
-          {labels.map((l, i) => (
-            <label key={l}>
-              {l}
-              <input
-                type="time"
-                value={draft.times[i]}
-                onChange={(e) =>
-                  set({
-                    ...draft,
-                    times: draft.times.map((t, j) =>
-                      i === j ? e.target.value : t,
-                    ),
-                  })
-                }
-              />
-            </label>
-          ))}
-        </div>
-        {!valid && <p>Use four times in order from breakfast to dinner.</p>}
-        <button
-          className="primary"
-          disabled={!valid}
-          onClick={() => {
-            save(
-              generate({ ...draft, gain, weights: plan?.weights || {} }, week),
-            );
-            edit(false);
-            say("");
-            window.scrollTo(0, 0);
-          }}
-        >
-          Build my week <ArrowRight />
-        </button>
-        {plan && (
+            ))}
+          </div>
+          <h3>02　Anything to skip?</h3>
+          <div className="chips">
+            {filters.map((label) => {
+              const t = label.toLowerCase(),
+                on = draft.avoid.includes(t);
+              return (
+                <button
+                  key={t}
+                  aria-pressed={on}
+                  onClick={() =>
+                    set({
+                      ...draft,
+                      avoid: on
+                        ? draft.avoid.filter((x) => x !== t)
+                        : [...draft.avoid, t],
+                    })
+                  }
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+          <h3>03　When do you usually eat?</h3>
+          <div className="times">
+            {labels.map((l, i) => (
+              <label key={l}>
+                {l}
+                <input
+                  type="time"
+                  value={draft.times[i]}
+                  onChange={(e) =>
+                    set({
+                      ...draft,
+                      times: draft.times.map((t, j) =>
+                        i === j ? e.target.value : t,
+                      ),
+                    })
+                  }
+                />
+              </label>
+            ))}
+          </div>
+          {!valid && <p>Use four times in order from breakfast to dinner.</p>}
+          {age == null && (
+            <button
+              className="tile"
+              aria-pressed={adult}
+              onClick={() => confirm(!adult)}
+            >
+              {adult ? "✓ " : ""}I’m 18 or older
+            </button>
+          )}
+          <p>
+            Groq receives your goal, meal times, food filters and dish
+            preferences. Your name, age and location stay private.
+          </p>
+          {error && (
+            <p role="alert" className="error">
+              {error}
+            </p>
+          )}
+          <button
+            className="primary"
+            disabled={!valid || !adult || busy}
+            onClick={() => build(true)}
+          >
+            {busy ? "Planning seven days…" : "Build with Groq"}
+            <ArrowRight />
+          </button>
           <button
             className="bare"
-            onClick={() => {
-              set(plan);
-              edit(false);
-            }}
+            disabled={!valid || !adult || busy}
+            onClick={() => build(false)}
           >
-            Cancel
+            Build locally instead
           </button>
-        )}
+          {plan && (
+            <button
+              className="bare"
+              onClick={() => {
+                set(plan);
+                edit(false);
+              }}
+            >
+              Cancel
+            </button>
+          )}
+        </fieldset>
       </>
     );
   const current =
@@ -147,6 +218,7 @@ export default function Meals({
           aria-label="Edit meal preferences"
           className="round"
           onClick={() => {
+            fail("");
             set(current);
             edit(true);
           }}
@@ -157,7 +229,25 @@ export default function Meals({
       <h2>
         Fuel your week<em>.</em>
       </h2>
+      <small>
+        {current.source === "groq"
+          ? "Groq · AI plan"
+          : current.source === "mixed"
+            ? "Groq · Updated locally"
+            : "Local plan"}
+      </small>
       {calendar}
+      <button
+        className="bare"
+        onClick={() => {
+          fail("");
+          set(current);
+          edit(true);
+          window.scrollTo(0, 0);
+        }}
+      >
+        Rebuild this week <RefreshCw size={16} />
+      </button>
       <p>
         {gain
           ? "Try adding an extra portion of your snack between meals, or add seeds or olive oil to a dish for more energy."
@@ -170,7 +260,14 @@ export default function Meals({
           const next = learn(current, id, like);
           const menu = [...current.menu];
           if (!like) menu[i] = choose(next, i, menu, id);
-          save(generate({ ...next, menu }, week, 4 * (index + 1)));
+          const updated = generate({ ...next, menu }, week, 4 * (index + 1));
+          save({
+            ...updated,
+            source:
+              current.source === "groq" || current.source === "mixed"
+                ? "mixed"
+                : "local",
+          });
           say(
             (like ? "Liked" : "Swapped") +
               " · " +

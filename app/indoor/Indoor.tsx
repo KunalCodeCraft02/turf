@@ -102,10 +102,12 @@ function Badge({ score, week }: { score: number; week: number }) {
 }
 export default function Indoor({
   user,
+  age,
   name,
   exit,
 }: {
   user: string;
+  age: number | null;
   name: string;
   exit: () => void;
 }) {
@@ -113,6 +115,7 @@ export default function Indoor({
     <Storage key={user} user={user} exit={exit}>
       {(data, save, status) => (
         <Training
+          age={age}
           data={data}
           save={save}
           status={
@@ -128,11 +131,13 @@ export default function Indoor({
   );
 }
 function Training({
+  age,
   data,
   save,
   status,
   exit,
 }: {
+  age: number | null;
   data: Data;
   save: (d: Data) => void;
   status: React.ReactNode;
@@ -450,6 +455,7 @@ function Training({
           </>
         ) : tab === 2 ? (
           <Meals
+            age={age}
             plan={data.plan}
             week={week}
             gain={gain}

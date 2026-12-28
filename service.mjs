@@ -1,3 +1,4 @@
+import { prepareMeals } from "./groq.mjs";
 import { indoor, indoorSchema } from "./indoor.mjs";
 import { competitions } from "./races.mjs";
 import { randomBytes, randomUUID } from "node:crypto";
@@ -5,6 +6,7 @@ import { isValidCell, getResolution } from "h3-js";
 export const schema = `
  CREATE TABLE IF NOT EXISTS players(id TEXT PRIMARY KEY,secret TEXT UNIQUE,name TEXT,active TEXT);
  ${indoorSchema}
+ CREATE TABLE IF NOT EXISTS player_ages(player TEXT PRIMARY KEY REFERENCES players(id), age INTEGER NOT NULL CHECK(age BETWEEN 1 AND 70));
  CREATE TABLE IF NOT EXISTS rooms(id TEXT PRIMARY KEY,name TEXT,mode INTEGER,code TEXT UNIQUE);
  CREATE TABLE IF NOT EXISTS members(room TEXT REFERENCES rooms,player TEXT REFERENCES players,PRIMARY KEY(room,player));
  CREATE TABLE IF NOT EXISTS claims(room TEXT REFERENCES rooms,month TEXT,cell TEXT,player TEXT REFERENCES players,PRIMARY KEY(room,month,cell));
@@ -42,7 +44,10 @@ export function service(db, clock = Date.now) {
     )?.[1];
     const p =
       secret &&
-      (await get("SELECT id,name,active FROM players WHERE secret=?", secret));
+      (await get(
+        "SELECT id,name,active,age FROM players LEFT JOIN player_ages ON player=id WHERE secret=?",
+        secret,
+      ));
     check(p, "Open the app again to create a profile", 401);
     return p;
   }
@@ -114,6 +119,7 @@ export function service(db, clock = Date.now) {
       ...(await races.view(r, p.id)),
       id: p.id,
       name: p.name,
+      age: p.age ?? null,
       r,
       groups,
       members,
@@ -142,6 +148,8 @@ export function service(db, clock = Date.now) {
           clock(),
         );
       check(b && typeof b === "object");
+      if (action === "mealPlan")
+        return prepareMeals({ get, run, check }, await player(req), b, clock());
       if (action === "saveIndoor")
         return indoor({ get, run, check }, (await player(req)).id, b, clock());
       if (action === "register") {
@@ -154,11 +162,22 @@ export function service(db, clock = Date.now) {
         } catch (e) {
           if (e.status !== 401) throw e;
         }
+        check(
+          b.age === undefined ||
+            (Number.isInteger(b.age) && b.age >= 1 && b.age <= 70),
+          "Enter an age from 1 to 70 in whole years.",
+        );
         await run("INSERT INTO players VALUES(?,?,?,?)", id, secret, name, id);
+        if (b.age !== undefined)
+          await run(
+            "INSERT INTO player_ages(player,age) VALUES(?,?)",
+            id,
+            b.age,
+          );
         await run("INSERT INTO rooms VALUES(?,?,0,NULL)", id, name);
         await run("INSERT INTO members VALUES(?,?)", id, id);
         session = secret;
-        return await state({ id, name, active: id });
+        return await state({ id, name, age: b.age, active: id });
       }
       const p = await player(req);
       if (action === "logout") {

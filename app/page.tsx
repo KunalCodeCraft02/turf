@@ -27,7 +27,7 @@ import { Replay, remember, type Summary } from "./Replay";
 import { Race } from "./Race";
 import gsap from "gsap";
 import Logout from "./Logout";
-import Orbit from "./Orbit";
+import Trainer from "./Trainer";
 import Course, { length } from "./Course";
 
 const sports = ["Walk", "Run", "Cycle"],
@@ -48,6 +48,7 @@ const clock = (n: number) =>
 const date = () => new Date().toLocaleDateString("sv-SE");
 const key = "turf-demo-v3";
 export default function App() {
+  const [age, setAge] = useState("");
   const [pending, select] = useState(1);
   const [page, go] = useState("load"),
     [input, set] = useState(""),
@@ -310,6 +311,21 @@ export default function App() {
           onChange={(e) => set(e.target.value)}
         />
       </label>
+      {page === "name" && (
+        <label>
+          Your age (optional)
+          <input
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={70}
+            step={1}
+            placeholder="Age in years (1–70)"
+            value={age}
+            onChange={(e) => setAge(e.target.value)}
+          />
+        </label>
+      )}
       <button className="primary" disabled={busy || !input.trim()}>
         {page === "name" ? "Continue" : "Create group"}
         <ArrowRight />
@@ -338,6 +354,7 @@ export default function App() {
     return (
       <main style={{ "--tone": "#b7ff00" } as CSSProperties}>
         <Indoor
+          age={world.age}
           name={world.name}
           user={world.id}
           exit={() => {
@@ -434,8 +451,8 @@ export default function App() {
 
         {page === "name" && (
           <>
-            <div className="art enter">
-              <Orbit />
+            <div className="art enter welcome-art">
+              <Trainer />
               <small>+ &nbsp; 01</small>
               <small>+ </small>
             </div>
@@ -444,10 +461,15 @@ export default function App() {
               <p>Train indoors or paint the map on foot or wheels.</p>
             </section>
             {field("Your name", () => {
-              act("register", { name: input.trim() }, () => {
-                set("");
-                go(code ? "join" : "venue");
-              });
+              act(
+                "register",
+                { name: input.trim(), age: age ? Number(age) : undefined },
+                () => {
+                  setAge("");
+                  set("");
+                  go(code ? "join" : "venue");
+                },
+              );
             })}
           </>
         )}
@@ -455,7 +477,7 @@ export default function App() {
           <section className="menu">
             {title("Pick your", "playground")}
             <div className="art mini">
-              <Orbit />
+              <Trainer />
             </div>
             <button className="choice enter" onClick={() => go("mode")}>
               <Mountain />
@@ -544,7 +566,7 @@ export default function App() {
         {(active || page === "home") && (
           <>
             <article className="hero enter">
-              <Orbit />
+              <Trainer />
               <small>
                 {active
                   ? running
@@ -767,7 +789,7 @@ export default function App() {
                 <Replay item={last} />
               ) : (
                 <>
-                  <Orbit />
+                  <Trainer />
                   {title("+" + blocks(last.blocks), "claimed")}
                 </>
               )}

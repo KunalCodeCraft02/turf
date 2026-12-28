@@ -8,6 +8,7 @@ import {
 } from "./app/indoor/plan.ts";
 
 export const indoorSchema = `
+CREATE TABLE IF NOT EXISTS meal_requests(player TEXT PRIMARY KEY REFERENCES players(id),at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS indoor_profiles(
  player TEXT PRIMARY KEY REFERENCES players(id),
  revision INTEGER NOT NULL,
@@ -20,12 +21,15 @@ const record = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
 const goal = (x) => x === 0 || x === 1;
 const features = new Set(foods.flatMap((f) => [...f.tags, "dish" + f.id]));
 
-function validatePlan(p, check) {
+export function validatePlan(p, check) {
   check(
     record(p) &&
       [0, 1, 2, 3].includes(p.pattern) &&
       Number.isSafeInteger(p.week) &&
       p.week >= 0,
+  );
+  check(
+    p.source === undefined || ["groq", "local", "mixed"].includes(p.source),
   );
   check(p.gain === undefined || typeof p.gain === "boolean");
   check(

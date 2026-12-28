@@ -1,3 +1,4 @@
+import { buildMeals } from "../../../groq.mjs";
 import { createClient } from "@libsql/client";
 import { schema, service } from "../../../service.mjs";
 
@@ -31,6 +32,7 @@ async function handle(req, { params }) {
     read
       ? !["state", "indoor"].includes(action)
       : ![
+          "mealPlan",
           "logout",
           "saveIndoor",
           "register",
@@ -70,6 +72,8 @@ async function handle(req, { params }) {
       body,
     );
     await tx.commit();
+    if (action === "mealPlan")
+      return Response.json(await buildMeals(result), { headers });
     if (session !== undefined)
       headers["Set-Cookie"] =
         "turf=" +
@@ -82,7 +86,7 @@ async function handle(req, { params }) {
     if (e instanceof SyntaxError) return reply("Invalid JSON", 400);
     if (e.status === 401 && read && action === "state")
       return Response.json(null, { headers });
-    if ([400, 401, 403, 404, 409, 503].includes(e.status))
+    if ([400, 401, 403, 404, 409, 429, 503].includes(e.status))
       return reply(e.message, e.status);
     console.error("TURF database request failed", e.code || e.name);
     return reply("Database unavailable. Check the server configuration.", 503);

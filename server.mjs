@@ -1,3 +1,4 @@
+import { buildMeals } from "./groq.mjs";
 import express from "express";
 import { DatabaseSync } from "node:sqlite";
 
@@ -96,6 +97,8 @@ export function createApp(path, clock = Date.now) {
     if (!req.is("application/json") || req.get("x-turf") !== "1")
       return res.status(403).json({ error: "Invalid origin" });
     const { result, session, events } = await dispatch(req, req.params.action);
+    if (req.params.action === "mealPlan")
+      return res.json(await buildMeals(result));
     if (session === "")
       res.clearCookie("turf", {
         path: "/",

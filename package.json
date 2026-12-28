@@ -4,9 +4,9 @@
   "description": "",
   "scripts": {
     "test": "tsc --noEmit && node --test tracking.test.mjs multiplayer.test.mjs cloud.test.mjs indoor.test.mjs",
-    "dev": "node dev.mjs",
+    "dev": "node --env-file-if-exists=.env.local dev.mjs",
     "build": "next build",
-    "start": "node server.mjs"
+    "start": "node --env-file-if-exists=.env.local server.mjs"
   },
   "keywords": [],
   "author": "",

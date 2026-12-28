@@ -38,10 +38,17 @@ test("libSQL sessions share provisional and completed blocks across connections"
   }
   const a = await browser(),
     b = await browser();
-  await a("register", { name: "One" });
-  await b("register", { name: "Two" });
+  for (const age of [-1, 0, 15.5, 71, "23"]) {
+    await assert.rejects(a("register", { name: "Invalid", age }), {
+      status: 400,
+    });
+  }
+  assert.equal((await a("register", { name: "One", age: 70 })).age, 70);
+  assert.equal((await a("state")).age, 70);
+  assert.equal((await b("register", { name: "Two" })).age, null);
   const { r } = await a("create", { mode: 1, name: "Testers" });
   await b("join", { code: r.code });
+  assert.ok((await b("state")).members.every((member) => !("age" in member)));
   const workout = {
     room: r.id,
     sport: 1,
@@ -139,5 +146,116 @@ test("Indoor API saves private progress, computed badges and food preferences in
   assert.notEqual(
     (await (await call("register", a, { name: "Test" })).json()).id,
     player,
+  );
+});
+
+test("Groq meal generation validates the provider, limits calls and stores the selected week", async (t) => {
+  delete process.env.VERCEL;
+  process.env.TURSO_DATABASE_URL = pathToFileURL(
+    join(mkdtempSync(join(tmpdir(), "meal-")), "turf.db"),
+  ).href;
+  delete process.env.TURSO_AUTH_TOKEN;
+  const { POST, GET } = await import("./app/api/[action]/route.js");
+  const { dayNumber, generate } = await import("./app/indoor/plan.ts");
+  const previous = process.env.GROQ_API_KEY;
+  t.after(() => {
+    if (previous === undefined) delete process.env.GROQ_API_KEY;
+    else process.env.GROQ_API_KEY = previous;
+  });
+  delete process.env.GROQ_API_KEY;
+  const call = (action, cookie = "", body) =>
+    (body ? POST : GET)(
+      new Request("http://localhost/api/" + action, {
+        method: body ? "POST" : "GET",
+        headers: { cookie, "x-turf": "1", "content-type": "application/json" },
+        body: JSON.stringify(body),
+      }),
+      { params: Promise.resolve({ action }) },
+    );
+  const profile = async (age) => {
+    const r = await call("register", "", { name: "PrivateName", age });
+    return {
+      cookie: r.headers.get("set-cookie").split(";")[0],
+      id: (await r.json()).id,
+    };
+  };
+  const { cookie, id } = await profile(22);
+  const plan = generate(
+    {
+      pattern: 0,
+      gain: true,
+      avoid: ["soy"],
+      times: ["08:00", "13:00", "16:00", "20:00"],
+      weights: { rice: 0.2 },
+      menu: [],
+    },
+    0,
+  );
+  assert.equal((await call("mealPlan", "", { plan })).status, 401);
+  assert.equal(
+    (await call("mealPlan", (await profile(16)).cookie, { plan, adult: true }))
+      .status,
+    403,
+  );
+  assert.equal((await call("mealPlan", cookie, { plan })).status, 503);
+  process.env.GROQ_API_KEY = "test-only";
+  let sent;
+  const week = Object.fromEntries(
+    Array.from({ length: 7 }, (_, i) => [
+      "day" + (i + 1),
+      { breakfast: "1", lunch: "9", snack: "22", dinner: "10" },
+    ]),
+  );
+  const mock = t.mock.method(globalThis, "fetch", async (url, opts) => {
+    sent = { url, opts };
+    return Response.json({
+      choices: [{ message: { content: JSON.stringify(week) } }],
+    });
+  });
+  const r = await call("mealPlan", cookie, { plan });
+  assert.equal(r.status, 200);
+  assert.equal(sent.url, "https://api.groq.com/openai/v1/chat/completions");
+  assert.equal(sent.opts.headers.Authorization, "Bearer test-only");
+  assert.ok(
+    !sent.opts.body.includes("PrivateName") &&
+      !sent.opts.body.includes(id) &&
+      !sent.opts.body.includes("Tofu"),
+  );
+  const { menu } = await r.json();
+  assert.deepEqual(menu, Array(7).fill([1, 9, 22, 10]).flat());
+  assert.equal((await call("mealPlan", cookie, { plan })).status, 429);
+  assert.equal(mock.mock.callCount(), 1);
+  const data = {
+    goal: 1,
+    start: dayNumber(),
+    log: {},
+    plan: { ...plan, menu, source: "groq" },
+  };
+  assert.equal(
+    (await call("saveIndoor", cookie, { player: id, revision: 0, data }))
+      .status,
+    200,
+  );
+  assert.deepEqual((await (await call("indoor", cookie)).json()).data, data);
+  mock.mock.mockImplementationOnce(
+    async () => new Response(null, { status: 503 }),
+  );
+  assert.equal(
+    (await call("mealPlan", (await profile(25)).cookie, { plan })).status,
+    200,
+  );
+  assert.equal(mock.mock.callCount(), 3);
+  mock.mock.mockImplementationOnce(
+    async () => new Response(null, { status: 429 }),
+  );
+  assert.equal(
+    (await call("mealPlan", (await profile(26)).cookie, { plan })).status,
+    429,
+  );
+  assert.equal(mock.mock.callCount(), 4);
+  week.day1.breakfast = "8";
+  assert.equal(
+    (await call("mealPlan", (await profile(30)).cookie, { plan })).status,
+    503,
   );
 });

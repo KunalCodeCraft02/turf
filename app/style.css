@@ -88,6 +88,9 @@ canvas {
 .art canvas {
   width: min(100%, 51dvh);
 }
+.art.welcome-art canvas {
+  width: min(100%, 38dvh, max(110px, calc(100dvh - 525px)));
+}
 .art small {
   position: absolute;
   left: 22px;
@@ -240,9 +243,9 @@ footer > .sports {
 }
 .hero canvas {
   position: absolute;
-  right: -18%;
-  width: 68%;
-  top: 3%;
+  right: -3%;
+  width: 47%;
+  top: 11%;
   filter: hue-rotate(var(--hue, 0deg));
   mask-image: linear-gradient(90deg, transparent, #000 42%);
 }

@@ -148,6 +148,7 @@ export const foods = [
   slot: id < 9 ? 0 : id < 22 ? 1 : 2,
 }));
 export type Plan = {
+  source?: "local" | "groq" | "mixed";
   gain?: boolean;
   pattern: number;
   avoid: string[];
@@ -206,5 +207,5 @@ export function choose(p: Plan, i: number, menu: number[], exclude = -1) {
 export function generate(p: Plan, week: number, keep = 0) {
   const menu = p.menu.slice(0, keep);
   for (let i = keep; i < 28; i++) menu.push(choose({ ...p, week }, i, menu));
-  return { ...p, week, menu };
+  return { ...p, week, menu, source: "local" as const };
 }

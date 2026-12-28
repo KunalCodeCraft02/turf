@@ -3,6 +3,7 @@ type Member = { id: string; name: string };
 type Room = Member & { mode: number };
 type Rank = Member & { score: number };
 export type Snapshot = Member & {
+  age: number | null;
   captain?: boolean;
   race?: {
     code: string;
