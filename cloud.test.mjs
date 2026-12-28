@@ -60,3 +60,73 @@ test("libSQL sessions share provisional and completed blocks across connections"
   assert.equal(after.peers.length, 0);
   assert.deepEqual(after.board, []);
 });
+
+test("Indoor API saves private progress, computed badges and food preferences in libSQL", async () => {
+  const { GET, POST } = await import("./app/api/[action]/route.js");
+  const { generate, dayNumber } = await import("./app/indoor/plan.ts");
+  delete process.env.VERCEL;
+  process.env.TURSO_DATABASE_URL = pathToFileURL(
+    join(mkdtempSync(join(tmpdir(), "indoor-")), "turf.db"),
+  ).href;
+  delete process.env.TURSO_AUTH_TOKEN;
+  const call = (action, cookie = "", body) =>
+    (body ? POST : GET)(
+      new Request("http://localhost/api/" + action, {
+        method: body ? "POST" : "GET",
+        headers: { cookie, "x-turf": "1", "content-type": "application/json" },
+        body: JSON.stringify(body),
+      }),
+      { params: Promise.resolve({ action }) },
+    );
+  assert.equal((await call("indoor")).status, 401);
+  const reg = await call("register", "", { name: "Test" });
+  const player = (await reg.json()).id;
+  const a = reg.headers.get("set-cookie").split(";")[0];
+  const b = (await call("register", "", { name: "Test" })).headers
+    .get("set-cookie")
+    .split(";")[0];
+  const start = dayNumber() - 7;
+  const plan = generate(
+    {
+      pattern: 1,
+      avoid: ["soy"],
+      times: ["07:00", "12:00", "16:00", "20:00"],
+      weights: { rice: 0.5 },
+      menu: [],
+    },
+    0,
+  );
+  const data = {
+    goal: 1,
+    start,
+    log: {
+      [start]: [0, 1],
+      [start + 1]: [2, 8],
+      [start + 3]: [4, 5],
+      [start + 5]: [6, 7, 9],
+      [start + 7]: [0, 1],
+    },
+    plan,
+  };
+  const payload = { player, revision: 0, data };
+  assert.equal((await call("saveIndoor", b, payload)).status, 403);
+  assert.equal((await call("saveIndoor", a, payload)).status, 200);
+  assert.equal((await call("saveIndoor", a, payload)).status, 409);
+  assert.equal((await (await call("indoor", b)).json()).data, null);
+  const saved = await (await call("indoor", a)).json();
+  assert.deepEqual(saved.data, data);
+  assert.deepEqual(saved.badges, {
+    [start]: "Celestial",
+    [start + 7]: "Silver",
+  });
+  payload.revision = 1;
+  data.log[start + 7] = [0];
+  assert.deepEqual(
+    (await (await call("saveIndoor", a, payload)).json()).badges,
+    { [start]: "Celestial" },
+  );
+  payload.revision = 2;
+  data.plan.menu[0] = 999;
+  assert.equal((await call("saveIndoor", a, payload)).status, 400);
+  assert.equal((await (await call("indoor", a)).json()).revision, 2);
+});

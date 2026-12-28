@@ -1,8 +1,10 @@
+import { indoor, indoorSchema } from "./indoor.mjs";
 import { competitions } from "./races.mjs";
 import { randomBytes, randomUUID } from "node:crypto";
 import { isValidCell, getResolution } from "h3-js";
 export const schema = `
  CREATE TABLE IF NOT EXISTS players(id TEXT PRIMARY KEY,secret TEXT UNIQUE,name TEXT,active TEXT);
+ ${indoorSchema}
  CREATE TABLE IF NOT EXISTS rooms(id TEXT PRIMARY KEY,name TEXT,mode INTEGER,code TEXT UNIQUE);
  CREATE TABLE IF NOT EXISTS members(room TEXT REFERENCES rooms,player TEXT REFERENCES players,PRIMARY KEY(room,player));
  CREATE TABLE IF NOT EXISTS claims(room TEXT REFERENCES rooms,month TEXT,cell TEXT,player TEXT REFERENCES players,PRIMARY KEY(room,month,cell));
@@ -132,7 +134,16 @@ export function service(db, clock = Date.now) {
     async function apply() {
       if (action === "state") return await state(await player(req));
       if (action === "events") return await room(await player(req));
+      if (action === "indoor")
+        return indoor(
+          { get, run, check },
+          (await player(req)).id,
+          undefined,
+          clock(),
+        );
       check(b && typeof b === "object");
+      if (action === "saveIndoor")
+        return indoor({ get, run, check }, (await player(req)).id, b, clock());
       if (action === "register") {
         const name = label(b.name),
           id = randomUUID(),

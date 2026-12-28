@@ -48,7 +48,8 @@ export async function request(action: string, data?: object) {
   if (!response.headers.get("content-type")?.includes("application/json"))
     throw Error("Open TURF on the multiplayer server.");
   const json = await response.json();
-  if (!response.ok) throw Error(json.error);
+  if (!response.ok)
+    throw Object.assign(Error(json.error), { status: response.status });
   return json;
 }
 export function useNetwork() {

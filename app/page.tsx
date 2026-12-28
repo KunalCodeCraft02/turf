@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useGPS } from "./useGPS";
+const Indoor = dynamic(() => import("./indoor/Indoor"), { ssr: false });
 const StreetMap = dynamic(() => import("./StreetMap"), { ssr: false });
 import { request, useNetwork, palette } from "./network";
 import { Replay, remember, type Summary } from "./Replay";
@@ -109,7 +110,15 @@ export default function App() {
     request("state")
       .then((s) => {
         replace(s);
-        go(!s ? "name" : q ? "join" : "home");
+        go(
+          !s
+            ? "name"
+            : q
+              ? "join"
+              : localStorage.getItem("gym-open:" + s.id)
+                ? "indoor"
+                : "home",
+        );
       })
       .catch((e) => {
         fail(e.message);
@@ -316,6 +325,18 @@ export default function App() {
     "profile",
     "crew",
   ].includes(page);
+  if (page === "indoor" && world)
+    return (
+      <main style={{ "--tone": "#b7ff00" } as CSSProperties}>
+        <Indoor
+          user={world.id}
+          exit={() => {
+            localStorage.removeItem("gym-open:" + world.id);
+            go("venue");
+          }}
+        />
+      </main>
+    );
   return (
     <main
       style={
@@ -348,7 +369,7 @@ export default function App() {
           ) : (
             <small>
               {page === "name"
-                ? "OUTDOOR CLUB"
+                ? "FITNESS CLUB"
                 : page === "venue"
                   ? "01 / 03"
                   : page === "mode"
@@ -410,7 +431,7 @@ export default function App() {
             </div>
             <section className="intro">
               {title("Make the city", "yours")}
-              <p>Walk, run or ride to paint the map.</p>
+              <p>Train indoors or paint the map on foot or wheels.</p>
             </section>
             {field("Your name", () => {
               act("register", { name: input.trim() }, () => {
@@ -433,12 +454,12 @@ export default function App() {
               </div>
               <ArrowUpRight />
             </button>
-            <button className="choice enter" disabled>
+            <button className="choice enter" onClick={() => go("indoor")}>
               <House />
               <div>
-                Indoor<p>Gym, yoga & meditation</p>
+                Indoor<p>Strength, meals & progress</p>
               </div>
-              <small>SOON</small>
+              <ArrowUpRight />
             </button>
           </section>
         )}

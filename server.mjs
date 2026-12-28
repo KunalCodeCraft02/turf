@@ -77,6 +77,9 @@ export function createApp(path, clock = Date.now) {
     next();
   });
   app.use(express.json({ limit: "256kb" }));
+  app.get("/api/indoor", async (req, res) =>
+    res.json((await dispatch(req, "indoor")).result),
+  );
   app.get("/api/state", async (req, res) =>
     res.json((await dispatch(req, "state")).result),
   );

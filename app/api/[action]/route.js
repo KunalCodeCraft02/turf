@@ -29,8 +29,9 @@ async function handle(req, { params }) {
   const read = req.method === "GET";
   if (
     read
-      ? action !== "state"
+      ? !["state", "indoor"].includes(action)
       : ![
+          "saveIndoor",
           "register",
           "create",
           "switch",
@@ -59,7 +60,7 @@ async function handle(req, { params }) {
       ready = undefined;
       throw err;
     }));
-    if (read && !cookie.includes("turf="))
+    if (read && action === "state" && !cookie.includes("turf="))
       return Response.json(null, { headers });
     tx = await client.transaction(read ? "read" : "write");
     const { result, session } = await service(tx)(
@@ -77,7 +78,8 @@ async function handle(req, { params }) {
     return Response.json(result, { headers });
   } catch (e) {
     if (e instanceof SyntaxError) return reply("Invalid JSON", 400);
-    if (e.status === 401 && read) return Response.json(null, { headers });
+    if (e.status === 401 && read && action === "state")
+      return Response.json(null, { headers });
     if ([400, 401, 403, 404, 409, 503].includes(e.status))
       return reply(e.message, e.status);
     console.error("TURF database request failed", e.code || e.name);
