@@ -1,3 +1,4 @@
+import { gestures, StreetTiles } from "./mapGestures";
 import { loading } from "./actionLoading";
 import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
@@ -108,6 +109,14 @@ export default function StreetMap({
   useEffect(() => {
     const m = L.map(host.current!, {
       zoomControl: false,
+      dragging: false,
+      touchZoom: false,
+      boxZoom: false,
+      doubleClickZoom: "center",
+      scrollWheelZoom: "center",
+      zoomSnap: 0,
+      zoomAnimation: false,
+      renderer: L.svg({ padding: 0.8 }),
       attributionControl: false,
       minZoom: 3,
       maxZoom: 20,
@@ -116,14 +125,16 @@ export default function StreetMap({
       saved.length ? 17 : 14,
     );
     map.current = m;
-    if (choose)
-      m.on("click", (e) =>
-        choose(latLngToCell(e.latlng.lat, e.latlng.lng, 11)),
-      );
-
+    const cleanup = gestures(
+      m,
+      () => {
+        follow.current = false;
+      },
+      choose ? (p) => choose(latLngToCell(p.lat, p.lng, 11)) : undefined,
+    );
     L.control.attribution({ prefix: false }).addTo(m);
     L.control.zoom({ position: "bottomleft" }).addTo(m);
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    new StreetTiles("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxNativeZoom: 19,
       maxZoom: 20,
       attribution:
@@ -132,12 +143,11 @@ export default function StreetMap({
       .on("tileerror", () => setOffline(true))
       .on("tileload", () => setOffline(false))
       .addTo(m);
-    m.on("dragstart", () => {
-      follow.current = false;
-    });
+
     const resize = new ResizeObserver(() => m.invalidateSize());
     resize.observe(host.current!);
     return () => {
+      cleanup();
       resize.disconnect();
       m.remove();
       painted.current.clear();
@@ -160,7 +170,7 @@ export default function StreetMap({
         fillOpacity: hit ? 0.36 : 0.06,
       }).addTo(area);
     }
-    if (!point)
+    if (!point && follow.current)
       m.fitBounds(area.getBounds(), {
         padding: [36, 36],
         animate: false,
@@ -171,6 +181,9 @@ export default function StreetMap({
     };
   }, [target?.join(), covered?.join()]);
   const wasApprox = useRef(false);
+  useEffect(() => {
+    if (active) follow.current = true;
+  }, [active]);
   const zoomToFix = (f: Fix) => {
     const m = map.current!;
     const bounds = L.latLng(f.xy).toBounds(2 * f.accuracy);
@@ -197,7 +210,7 @@ export default function StreetMap({
       fillOpacity: 1,
       interactive: false,
     }).addTo(m);
-    if (!active || !wasApprox.current || follow.current) zoomToFix(fix);
+    if (follow.current) zoomToFix(fix);
     if (active) wasApprox.current = true;
     return () => {
       ring.remove();
@@ -261,7 +274,13 @@ export default function StreetMap({
         layer.remove();
         painted.current.delete(cell);
       }
-    if (!target?.length && !point && !painted.current.size && visible.size)
+    if (
+      follow.current &&
+      !target?.length &&
+      !point &&
+      !painted.current.size &&
+      visible.size
+    )
       m.setView(cellToLatLng([...visible].at(-1)!), 17, { animate: false });
     shared.forEach((c, i) => paint(c, true, i));
     saved.forEach((c) => paint(c, false, 0));
@@ -284,12 +303,10 @@ export default function StreetMap({
           iconSize: [18, 18],
         }),
       }).addTo(m);
-      m.setView(point, 17, { animate: false });
-      follow.current = true;
+      if (follow.current) m.setView(point, 17, { animate: false });
     }
     if (wasApprox.current) {
-      m.setView(point, 17, { animate: false });
-      follow.current = true;
+      if (follow.current) m.setView(point, 17, { animate: false });
       wasApprox.current = false;
     }
     if (follow.current && !first)

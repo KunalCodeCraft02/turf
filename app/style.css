@@ -832,3 +832,8 @@ dialog.action-loader:not([open]){display:none}
 .action-loader::backdrop {background:rgba(5,9,6,.95);backdrop-filter:blur(7px)}
 .action-loader canvas {display:block;width:100%;height:auto}
 .action-loader strong {display:block;font:800 15px "Manrope Variable",sans-serif; padding:14px 0 28px}
+.street.leaflet-container {touch-action:none;cursor:grab}
+.street:active {cursor:grabbing}
+.bearing-frame {position:absolute;inset:0}
+.street .north {position:absolute;right:15px;top:44px;z-index:900;color:var(--tone);background:#101411ed}
+.street .north[hidden] {display:none}
