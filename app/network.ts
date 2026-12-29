@@ -66,7 +66,9 @@ async function send(action: string, data?: object) {
     data
       ? {
           method: "POST",
-          ...(labels[action] ? { signal: AbortSignal.timeout(60000) } : {}),
+          ...(labels[action] || action === "hype"
+            ? { signal: AbortSignal.timeout(60000) }
+            : {}),
           headers: { "Content-Type": "application/json", "X-Turf": "1" },
           body: JSON.stringify(data),
         }

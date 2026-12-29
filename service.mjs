@@ -1,3 +1,4 @@
+import { hype, hypeSchema } from "./hype.mjs";
 import { prepareMeals } from "./groq.mjs";
 import { indoor, indoorSchema } from "./indoor.mjs";
 import { competitions } from "./races.mjs";
@@ -6,6 +7,7 @@ import { isValidCell, getResolution } from "h3-js";
 export const schema = `
  CREATE TABLE IF NOT EXISTS players(id TEXT PRIMARY KEY,secret TEXT UNIQUE,name TEXT,active TEXT);
  ${indoorSchema}
+ ${hypeSchema}
  CREATE TABLE IF NOT EXISTS player_ages(player TEXT PRIMARY KEY REFERENCES players(id), age INTEGER NOT NULL CHECK(age BETWEEN 1 AND 70));
  CREATE TABLE IF NOT EXISTS rooms(id TEXT PRIMARY KEY,name TEXT,mode INTEGER,code TEXT UNIQUE);
  CREATE TABLE IF NOT EXISTS members(room TEXT REFERENCES rooms,player TEXT REFERENCES players,PRIMARY KEY(room,player));
@@ -148,6 +150,14 @@ export function service(db, clock = Date.now) {
           clock(),
         );
       check(b && typeof b === "object");
+      if (action === "hype")
+        return hype(
+          { get, run, all, check },
+          await player(req),
+          b,
+          clock(),
+          ist(clock()),
+        );
       if (action === "mealPlan")
         return prepareMeals({ get, run, check }, await player(req), b, clock());
       if (action === "saveIndoor")

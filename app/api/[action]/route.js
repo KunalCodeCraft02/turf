@@ -1,3 +1,4 @@
+import { renderHype } from "../../../hype.mjs";
 import { buildMeals } from "../../../groq.mjs";
 import { createClient } from "@libsql/client";
 import { schema, service } from "../../../service.mjs";
@@ -32,6 +33,7 @@ async function handle(req, { params }) {
     read
       ? !["state", "indoor"].includes(action)
       : ![
+          "hype",
           "mealPlan",
           "logout",
           "saveIndoor",
@@ -72,6 +74,13 @@ async function handle(req, { params }) {
       body,
     );
     await tx.commit();
+    if (action === "hype")
+      return Response.json(
+        await renderHype(result, (sql, ...args) =>
+          client.execute({ sql, args }),
+        ),
+        { headers },
+      );
     if (action === "mealPlan")
       return Response.json(await buildMeals(result), { headers });
     if (session !== undefined)

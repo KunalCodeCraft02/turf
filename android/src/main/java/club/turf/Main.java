@@ -60,6 +60,14 @@ public class Main extends Activity {
   if(afterSaveShare)startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM,uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),"Share card"));
  }
  class Bridge {
+  @JavascriptInterface public void hype(boolean enabled){runOnUiThread(()->{
+   if(enabled && Build.VERSION.SDK_INT>=33 && checkSelfPermission(POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
+    requestPermissions(new String[]{POST_NOTIFICATIONS},7);
+   HypeJob.schedule(Main.this,enabled);
+  });}
+  @JavascriptInterface public void hypeAlert(String text){
+   if(text!=null && text.length()<300)runOnUiThread(()->HypeJob.alert(Main.this,text));
+  }
   @JavascriptInterface public void savePng(String png,boolean download){
    if(png.length()>4000000)return;
    runOnUiThread(()->{

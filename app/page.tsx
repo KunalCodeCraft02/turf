@@ -1,4 +1,5 @@
 "use client";
+import Hype from "./Hype";
 import { Waiting } from "./ActionLoader";
 import { useEffect, useState, useRef, CSSProperties } from "react";
 import {
@@ -401,6 +402,13 @@ export default function App() {
                         ? "home"
                         : "name",
                 )}
+          {world && !active && (
+            <Hype
+              onPlan={() => go("indoor")}
+              adult={(world.age ?? 0) >= 18}
+              user={world.id}
+            />
+          )}
           {dashboard ? (
             <strong className="identity">
               {name}

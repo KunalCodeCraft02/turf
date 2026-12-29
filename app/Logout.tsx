@@ -32,6 +32,10 @@ export default function Logout({
       }
     }
     try {
+      (
+        window.TurfGPS as { hype?: (enabled: boolean) => void } | undefined
+      )?.hype?.(false);
+      localStorage.removeItem("hype-alerts:" + user);
       for (const key of Object.keys(localStorage)) {
         if (
           key === "turf-demo-v3" ||

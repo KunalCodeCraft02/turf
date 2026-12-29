@@ -1,3 +1,4 @@
+import Hype from "../Hype";
 import { Waiting } from "../ActionLoader";
 import { useState, useEffect } from "react";
 import dynamic from "next/dynamic";
@@ -122,6 +123,7 @@ export default function Indoor({
           status={
             <div className="line">
               {status}
+              <Hype adult={(age ?? 0) >= 18} user={user} />
               <Logout user={user} name={name} indoor />
             </div>
           }
@@ -282,6 +284,17 @@ function Training({
       </div>
     );
   }
+  useEffect(() => {
+    const view = () => {
+      open(-1);
+      pick(dayNumber());
+      show(0);
+      select(goal === undefined);
+      window.scrollTo(0, 0);
+    };
+    window.addEventListener("hype-plan", view);
+    return () => window.removeEventListener("hype-plan", view);
+  }, [goal]);
   function back() {
     if (move >= 0) open(-1);
     else if (selecting && goal !== undefined) select(false);

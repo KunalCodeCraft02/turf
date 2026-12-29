@@ -63,6 +63,7 @@ export default function Storage({ user, exit, children }: Props) {
           data: sent,
         });
         revision.current = reply.revision;
+        window.dispatchEvent(new Event("turf-progress"));
         if (dirty.current === sent) dirty.current = null;
         cache();
         localStorage.removeItem(old);
