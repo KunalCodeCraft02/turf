@@ -8,7 +8,8 @@ import static android.Manifest.permission.*;
 
 public class Main extends Activity {
  WebView web;
- boolean requested;
+ boolean requested, awaitingAlerts;
+ String pendingPreview;
  static final String HOME="https://turf-psi.vercel.app/";
  public void onCreate(Bundle b){
   super.onCreate(b);
@@ -37,6 +38,12 @@ public class Main extends Activity {
  public void onRequestPermissionsResult(int code,String[] names,int[] result){
   super.onRequestPermissionsResult(code,names,result);
   if(code==5)launch();
+  if(code==7){
+   awaitingAlerts=false;
+   if(result.length>0 && result[0]==PackageManager.PERMISSION_GRANTED && pendingPreview!=null)
+    HypeJob.alert(this,pendingPreview);
+   pendingPreview=null;
+  }
  }
  @Override protected void onResume(){
   super.onResume();
@@ -61,12 +68,13 @@ public class Main extends Activity {
  }
  class Bridge {
   @JavascriptInterface public void hype(boolean enabled){runOnUiThread(()->{
-   if(enabled && Build.VERSION.SDK_INT>=33 && checkSelfPermission(POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
+   awaitingAlerts=enabled && Build.VERSION.SDK_INT>=33 && checkSelfPermission(POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED;
+   if(awaitingAlerts)
     requestPermissions(new String[]{POST_NOTIFICATIONS},7);
    HypeJob.schedule(Main.this,enabled);
   });}
   @JavascriptInterface public void hypeAlert(String text){
-   if(text!=null && text.length()<300)runOnUiThread(()->HypeJob.alert(Main.this,text));
+   if(text!=null && text.length()<300)runOnUiThread(()->{if(awaitingAlerts)pendingPreview=text;else HypeJob.alert(Main.this,text);});
   }
   @JavascriptInterface public void savePng(String png,boolean download){
    if(png.length()>4000000)return;

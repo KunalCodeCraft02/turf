@@ -151,10 +151,100 @@ test("HYPE opt-in, age, private inbox, quiet hours, likes and duplicate preventi
   ]);
   assert.equal(replies.filter((r) => r.fresh).length, 1);
   const card = replies[0].cards[0];
-  assert.match(card.caption, /Chingam/);
+  assert.equal(card.kind, "monday");
+  assert.match(card.caption, /Tuesday/);
   assert.equal((await a("hype", { like: card.at })).cards[0].liked, 1);
   await b("register", { name: "Test", age: 15 });
   await b("hype", { voice: "Savage" }, 400);
   assert.equal((await b("hype", { voice: "Bestie" })).cards.length, 0);
   assert.equal((await a("hype", { voice: "Off" })).voice, "Off");
+});
+import { DatabaseSync } from "node:sqlite";
+import { schema } from "./service.mjs";
+import { captureNews, hype } from "./hype.mjs";
+import { preview } from "./app/hypeExamples.ts";
+test("HYPE voice previews and all eight milestone captions use the saved event", async (t) => {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  db.exec(schema);
+  const run = (s, ...a) => db.prepare(s).run(...a);
+  const api = {
+    run,
+    get: (s, ...a) => db.prepare(s).get(...a),
+    all: (s, ...a) => db.prepare(s).all(...a),
+    check: assert.ok,
+  };
+  const day = "2026-12-15",
+    now = Date.parse(day + "T07:00Z"),
+    today = Date.parse(day) / 86400000;
+  for (const id of ["me", "Rahul", "stranger"]) {
+    run("INSERT INTO players VALUES(?,NULL,?,?)", id, id, id);
+    run("INSERT INTO rooms VALUES(?,?,0,NULL)", id, id);
+    run("INSERT INTO hype_settings VALUES(?,?)", id, "Meme Lord");
+  }
+  const check = async (id = "me") =>
+    (await hype(api, { id, age: 23 }, { check: true }, now, day)).cards[0];
+  async function expect(kind, re) {
+    const c = await check();
+    assert.equal(c?.kind, kind);
+    assert.match(c.caption, re);
+    run("DELETE FROM hype_cards");
+    return c;
+  }
+  const gym = (offset, log = {}) =>
+    run(
+      "INSERT OR REPLACE INTO indoor_profiles VALUES('me',1,?,'{}',0)",
+      JSON.stringify({ start: today - offset, goal: 0, log }),
+    );
+  gym(3);
+  await expect("absent", /membership/);
+  gym(1);
+  await expect("monday", /Tuesday/);
+  gym(0, { [today]: [0, 1] });
+  await expect("legday", /staircase/);
+  const log = {};
+  routine(false).forEach((moves, i) => {
+    if (moves.length) log[today - 5 + i] = moves;
+  });
+  gym(5, log);
+  await expect("weekly", /Netflix/);
+  run("DELETE FROM indoor_profiles");
+  const outdoor = (d, m) =>
+    run(
+      "INSERT INTO workouts VALUES(?,'me','me',?,1,600,?,1)",
+      String(d),
+      new Date((today - d) * 86400000).toISOString().slice(0, 10),
+      m,
+    );
+  outdoor(0, 5000);
+  await expect("five", /Five kilometres/);
+  for (let i = 1; i < 7; i++) outdoor(i, 500);
+  await expect("streak", /Character development/);
+  run("DELETE FROM workouts");
+  run("INSERT INTO rooms VALUES('crew','Crew',1,NULL)");
+  run("INSERT INTO members VALUES('crew','me'),('crew','Rahul')");
+  await captureNews(run, { mode: 1, id: "crew" }, "Rahul", day, 4);
+  assert.equal(await check("stranger"), undefined);
+  assert.match(
+    (await expect("territory", /landlord/)).fact,
+    /Rahul captured 4/,
+  );
+  run("DELETE FROM hype_social");
+  run(
+    "INSERT INTO claims VALUES('me','2026-12','a','me'),('Rahul','2026-12','b','Rahul')",
+  );
+  await captureNews(run, { mode: 0, id: "Rahul" }, "Rahul", day, 1);
+  assert.equal(await check(), undefined);
+  run("INSERT INTO claims VALUES('Rahul','2026-12','c','Rahul')");
+  await captureNews(run, { mode: 0, id: "Rahul" }, "Rahul", day, 1);
+  assert.match((await expect("rank", /Your move/)).fact, /Rahul passed/);
+  assert.equal(await check("stranger"), undefined);
+  assert.equal(
+    new Set(
+      ["Savage", "Meme Lord", "Desi Bro", "Bestie", "Discipline"].map(
+        (v) => preview(v).caption,
+      ),
+    ).size,
+    5,
+  );
 });

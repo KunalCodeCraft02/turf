@@ -1,4 +1,4 @@
-import { hype, hypeSchema } from "./hype.mjs";
+import { captureNews, hype, hypeSchema } from "./hype.mjs";
 import { prepareMeals } from "./groq.mjs";
 import { indoor, indoorSchema } from "./indoor.mjs";
 import { competitions } from "./races.mjs";
@@ -325,6 +325,7 @@ export function service(db, clock = Date.now) {
           b.meters,
           blocks,
         );
+        await captureNews(run, r, p.id, day, blocks);
         await races.record(p.id, r, b.cells, month, started);
       }
       await run("DELETE FROM previews WHERE player=?", p.id);

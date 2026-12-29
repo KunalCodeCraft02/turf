@@ -66,7 +66,7 @@ public final class HypeJob extends JobService {
                     JSONObject feed=new JSONObject(reader.readLine());
                     if(!feed.optBoolean("fresh"))return;
                     JSONObject card=feed.getJSONArray("cards").getJSONObject(0);
-                    String text=card.getString("caption")+" · "+card.getString("fact");
+                    String text=card.getString("fact")+"\n"+card.getString("caption");
                     UI.post(()->{
                         if(!stopped && cookie.equals(CookieManager.getInstance().getCookie(Main.HOME)))alert(this,text);
                     });

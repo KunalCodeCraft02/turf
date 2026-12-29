@@ -1,3 +1,4 @@
+import { preview } from "./hypeExamples";
 import { useEffect, useRef, useState } from "react";
 import { Bell, Heart, Share2, X } from "lucide-react";
 import { request } from "./network";
@@ -20,8 +21,8 @@ type Native = {
 function native() {
   return window.TurfGPS as Native | undefined;
 }
-async function notify(card: Card) {
-  const body = card.caption + " · " + card.fact;
+async function notify(card: Pick<Card, "caption" | "fact">) {
+  const body = card.fact + "\n" + card.caption;
   if (native()?.hypeAlert) return native()?.hypeAlert?.(body);
   if (!("Notification" in window) || Notification.permission !== "granted")
     return;
@@ -94,6 +95,11 @@ export default function Hype({
       else localStorage.removeItem(key);
       toggle(on);
       say("");
+      if (on && feed)
+        await notify({
+          fact: "Preview · " + preview(feed.voice).fact,
+          caption: preview(feed.voice).caption,
+        });
     } catch {
       say("Device alerts unavailable. The inbox still works.");
     }
@@ -202,6 +208,7 @@ export default function Hype({
       {toast && (
         <button className="hypeToast" onClick={open}>
           <b>HYPE / {toast.voice}</b>
+          <strong>{toast.fact}</strong>
           {toast.caption}
         </button>
       )}
@@ -224,8 +231,8 @@ export default function Hype({
         </p>
         {adult && (
           <p>
-            When enabled, Groq gets a progress summary and recent captions.
-            Savage and Desi Bro include playful roasts.
+            When enabled, Groq can write everyday updates. Milestones use
+            ready-made jokes. Savage and Desi Bro include playful roasts.
           </p>
         )}
         <div className="voices">
@@ -240,6 +247,17 @@ export default function Hype({
             </button>
           ))}
         </div>
+        {feed && feed.voice !== "Off" && (
+          <article
+            key={feed.voice}
+            className="hypeCard enter"
+            aria-live="polite"
+          >
+            <small>PREVIEW / {feed.voice}</small>
+            <p>{preview(feed.voice).fact}</p>
+            <h3>{preview(feed.voice).caption}</h3>
+          </article>
+        )}
         {feed && feed.voice !== "Off" && (
           <label className="hypeSwitch">
             <input
@@ -262,21 +280,8 @@ export default function Hype({
           </button>
         )}
         {!feed && !error && <p>Opening inbox…</p>}
-        {feed && !feed.cards.length && (
-          <article className="hypeCard">
-            <small>PREVIEW / LEG DAY</small>
-            <Athlete />
-            <h3>
-              {adult && ["Desi Bro", "Savage"].includes(feed.voice)
-                ? "Inspector Chingam ka naya case: leg day ki attendance kidhar gayi?"
-                : "Leg day logged. Cue the victory dance!"}
-            </h3>
-            <p>
-              {feed.voice === "Off"
-                ? "Choose a voice to turn on HYPE."
-                : "Your progress cards will appear here."}
-            </p>
-          </article>
+        {feed && !feed.cards.length && feed.voice === "Off" && (
+          <p>Choose a voice to preview a notification.</p>
         )}
         {feed?.cards.map((c, i) => (
           <article className="hypeCard" key={c.at}>
@@ -286,18 +291,19 @@ export default function Hype({
             {!i && <Athlete sport={c.kind === "outdoor" ? 1 : undefined} />}
             <h3>{c.caption}</h3>
             <p>{c.fact}</p>
-            {i === 0 && (c.kind === "plan" || c.kind === "legs") && (
-              <button
-                className="primary"
-                onClick={() => {
-                  ref.current?.close();
-                  if (onPlan) onPlan();
-                  else window.dispatchEvent(new Event("hype-plan"));
-                }}
-              >
-                View today’s workout ↗
-              </button>
-            )}
+            {i === 0 &&
+              ["plan", "legs", "absent", "monday"].includes(c.kind) && (
+                <button
+                  className="primary"
+                  onClick={() => {
+                    ref.current?.close();
+                    if (onPlan) onPlan();
+                    else window.dispatchEvent(new Event("hype-plan"));
+                  }}
+                >
+                  View today’s workout ↗
+                </button>
+              )}
             <div className="voices">
               <button
                 aria-label="Like this time"
