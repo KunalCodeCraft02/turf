@@ -123,7 +123,9 @@ export default function App() {
         replace(s);
         go(
           !s
-            ? "name"
+            ? location.hash === "#login"
+              ? "login"
+              : "name"
             : q
               ? "join"
               : localStorage.getItem("gym-open:" + s.id)
@@ -501,15 +503,6 @@ export default function App() {
                 },
               );
             })}
-            <button
-              className="quiet"
-              onClick={() => {
-                fail("");
-                go("login");
-              }}
-            >
-              Already have a key? Sign in
-            </button>
           </>
         )}
         {page === "login" && (
