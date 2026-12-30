@@ -6,10 +6,23 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { schema, service, ist } from "./service.mjs";
+import { legacySession, lifetime, schema, service, ist } from "./service.mjs";
 export function createApp(path, clock = Date.now) {
   const db = new DatabaseSync(path);
   db.exec("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;" + schema);
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    for (const row of db
+      .prepare("SELECT id,secret FROM players WHERE secret IS NOT NULL")
+      .all()) {
+      const { sql, args } = legacySession(row, clock());
+      db.prepare(sql).run(...args);
+    }
+    db.exec("UPDATE players SET secret=NULL WHERE secret IS NOT NULL; COMMIT");
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
   const app = express(),
     clients = new Set();
   const get = (sql, ...args) => db.prepare(sql).get(...args);
@@ -118,7 +131,7 @@ export function createApp(path, clock = Date.now) {
         httpOnly: true,
         sameSite: "lax",
         secure: req.secure || process.env.SECURE_COOKIE === "1",
-        maxAge: 31536000000,
+        maxAge: lifetime * 1000,
       });
     for (const args of events) notify(...args);
     res.json(result);

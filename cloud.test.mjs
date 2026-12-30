@@ -259,3 +259,72 @@ test("Groq meal generation validates the provider, limits calls and stores the s
     503,
   );
 });
+import { DatabaseSync } from "node:sqlite";
+import { createApp } from "./server.mjs";
+import { digest, lifetime } from "./service.mjs";
+import { randomBytes } from "node:crypto";
+test("legacy sessions migrate, private keys restore accounts and sessions rotate and expire", async (t) => {
+  const path = join(mkdtempSync(join(tmpdir(), "turf-account-")), "profile.db");
+  let now = Date.now();
+  const db = new DatabaseSync(path);
+  db.exec(schema);
+  const old = randomBytes(24).toString("hex"),
+    key = "TURF-" + randomBytes(24).toString("hex");
+  db.prepare("INSERT INTO players VALUES('legacy',?,'Test','legacy')").run(old);
+  db.exec(
+    "INSERT INTO rooms VALUES('legacy','Test',0,NULL);INSERT INTO members VALUES('legacy','legacy')",
+  );
+  const app = createApp(path, () => now),
+    srv = app.listen(0, "127.0.0.1");
+  await new Promise((r) => srv.once("listening", r));
+  t.after(() => {
+    srv.close();
+    app.locals.close();
+    db.close();
+  });
+  const call = (action, cookie, body) =>
+    fetch("http://127.0.0.1:" + srv.address().port + "/api/" + action, {
+      headers: {
+        cookie: "turf=" + cookie,
+        "x-turf": "1",
+        "Content-Type": "application/json",
+      },
+      method: body ? "POST" : "GET",
+      body: JSON.stringify(body),
+    });
+  assert.equal(db.prepare("SELECT secret FROM players").get().secret, null);
+  assert.equal(
+    db.prepare("SELECT digest FROM sessions").get().digest,
+    digest(old),
+  );
+  assert.equal((await (await call("state", old)).json()).hasKey, false);
+  const res = await call("newKey", old, { player: "legacy", key });
+  assert.equal(res.status, 200);
+  assert.equal(
+    db.prepare("SELECT digest FROM signins").get().digest,
+    digest(key, "login"),
+  );
+  const cookie = (r) => r.headers.get("set-cookie").split(";")[0].slice(5);
+  const first = cookie(res);
+  assert.equal((await call("indoor", old)).status, 401);
+  assert.equal(
+    (await call("newKey", first, { player: "legacy", key })).status,
+    409,
+  );
+  assert.equal(
+    (await call("login", "", { key: "TURF-" + "0".repeat(48) })).status,
+    401,
+  );
+  const next = await call("login", "", { key });
+  assert.equal((await next.json()).id, "legacy");
+  assert.equal((await call("indoor", first)).status, 401);
+  assert.equal(
+    (await call("logout", cookie(next), { player: "legacy" })).status,
+    200,
+  );
+  assert.equal((await call("indoor", cookie(next))).status, 401);
+  const again = await call("login", "", { key });
+  assert.equal((await again.json()).hasKey, true);
+  now += lifetime * 1000;
+  assert.equal((await call("indoor", cookie(again))).status, 401);
+});

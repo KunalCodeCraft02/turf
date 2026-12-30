@@ -1,7 +1,7 @@
 import { renderHype } from "../../../hype.mjs";
 import { buildMeals } from "../../../groq.mjs";
 import { createClient } from "@libsql/client";
-import { schema, service } from "../../../service.mjs";
+import { legacySession, lifetime, schema, service } from "../../../service.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,6 +20,20 @@ async function connect() {
   }
   const client = createClient({ url, authToken });
   await client.executeMultiple(schema);
+  const legacy = await client.execute(
+    "SELECT id,secret FROM players WHERE secret IS NOT NULL",
+  );
+  if (legacy.rows.length)
+    await client.batch(
+      legacy.rows.flatMap((row) => [
+        legacySession(row, Date.now()),
+        {
+          sql: "UPDATE players SET secret=NULL WHERE id=? AND secret IS NOT NULL",
+          args: [row.id],
+        },
+      ]),
+      "write",
+    );
   return client;
 }
 
@@ -38,6 +52,8 @@ async function handle(req, { params }) {
           "logout",
           "saveIndoor",
           "register",
+          "newKey",
+          "login",
           "create",
           "switch",
           "join",
@@ -88,7 +104,7 @@ async function handle(req, { params }) {
         "turf=" +
         session +
         "; Path=/; HttpOnly; SameSite=Lax; Max-Age=" +
-        (session ? 31536000 : 0) +
+        (session ? lifetime : 0) +
         (process.env.VERCEL ? "; Secure" : "");
     return Response.json(result, { headers });
   } catch (e) {

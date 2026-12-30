@@ -2,10 +2,12 @@ import { captureNews, hype, hypeSchema } from "./hype.mjs";
 import { prepareMeals } from "./groq.mjs";
 import { indoor, indoorSchema } from "./indoor.mjs";
 import { competitions } from "./races.mjs";
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { isValidCell, getResolution } from "h3-js";
 export const schema = `
  CREATE TABLE IF NOT EXISTS players(id TEXT PRIMARY KEY,secret TEXT UNIQUE,name TEXT,active TEXT);
+ CREATE TABLE IF NOT EXISTS sessions(player TEXT PRIMARY KEY REFERENCES players(id),digest TEXT UNIQUE NOT NULL,expires INTEGER NOT NULL);
+ CREATE TABLE IF NOT EXISTS signins(player TEXT PRIMARY KEY REFERENCES players(id),digest TEXT UNIQUE NOT NULL);
  ${indoorSchema}
  ${hypeSchema}
  CREATE TABLE IF NOT EXISTS player_ages(player TEXT PRIMARY KEY REFERENCES players(id), age INTEGER NOT NULL CHECK(age BETWEEN 1 AND 70));
@@ -21,6 +23,18 @@ export const schema = `
  CREATE TABLE IF NOT EXISTS contributors(room TEXT,month TEXT,cell TEXT,player TEXT,PRIMARY KEY(room,month,cell,player));
  CREATE TABLE IF NOT EXISTS starts(player TEXT PRIMARY KEY,room TEXT,id TEXT,sport INTEGER,at INTEGER);
  CREATE TABLE IF NOT EXISTS previews(player TEXT PRIMARY KEY,room TEXT,month TEXT,time INTEGER,cells TEXT);`;
+export const lifetime = 30 * 86400;
+export function digest(value, scope = "session") {
+  return createHash("sha256")
+    .update(scope + ":" + value)
+    .digest("hex");
+}
+export function legacySession(row, now) {
+  return {
+    sql: "INSERT OR IGNORE INTO sessions(player,digest,expires) VALUES(?,?,?)",
+    args: [row.id, digest(row.secret), now + lifetime * 1000],
+  };
+}
 const token = (n = 24) => randomBytes(n).toString("hex");
 function check(ok, message = "Invalid request", status = 400) {
   if (!ok) throw Object.assign(new Error(message), { status });
@@ -47,8 +61,9 @@ export function service(db, clock = Date.now) {
     const p =
       secret &&
       (await get(
-        "SELECT id,name,active,age FROM players LEFT JOIN player_ages ON player=id WHERE secret=?",
-        secret,
+        "SELECT id,name,active,age FROM players JOIN sessions s ON s.player=id LEFT JOIN player_ages a ON a.player=id WHERE s.digest=? AND s.expires>?",
+        digest(secret),
+        clock(),
       ));
     check(p, "Open the app again to create a profile", 401);
     return p;
@@ -122,6 +137,7 @@ export function service(db, clock = Date.now) {
       id: p.id,
       name: p.name,
       age: p.age ?? null,
+      hasKey: !!(await get("SELECT 1 FROM signins WHERE player=?", p.id)),
       r,
       groups,
       members,
@@ -162,10 +178,47 @@ export function service(db, clock = Date.now) {
         return prepareMeals({ get, run, check }, await player(req), b, clock());
       if (action === "saveIndoor")
         return indoor({ get, run, check }, (await player(req)).id, b, clock());
+      async function issue(id) {
+        session = token();
+        await run(
+          "INSERT OR REPLACE INTO sessions VALUES(?,?,?)",
+          id,
+          digest(session),
+          clock() + lifetime * 1000,
+        );
+      }
+      if (action === "login") {
+        const key = typeof b.key === "string" ? b.key.trim() : "";
+        check(/^TURF-[a-f0-9]{48}$/.test(key), "Invalid sign-in key", 401);
+        const account = await get(
+          "SELECT id,name,active,age FROM signins k JOIN players ON k.player=id LEFT JOIN player_ages a ON a.player=id WHERE k.digest=?",
+          digest(key, "login"),
+        );
+        check(account, "Invalid sign-in key", 401);
+        await issue(account.id);
+        return state(account);
+      }
+      if (action === "newKey") {
+        const p = await player(req);
+        check(b.player === p.id, "Profile changed", 409);
+        const key = b.key;
+        check(typeof key === "string" && /^TURF-[a-f0-9]{48}$/.test(key));
+        check(
+          !(await get("SELECT 1 FROM signins WHERE player=?", p.id)),
+          "Key already saved. Reload TURF.",
+          409,
+        );
+        await run(
+          "INSERT INTO signins VALUES(?,?)",
+          p.id,
+          digest(key, "login"),
+        );
+        await issue(p.id);
+        return { saved: true };
+      }
       if (action === "register") {
         const name = label(b.name),
-          id = randomUUID(),
-          secret = token();
+          id = randomUUID();
         try {
           await player(req);
           return await state(await player(req));
@@ -177,7 +230,7 @@ export function service(db, clock = Date.now) {
             (Number.isInteger(b.age) && b.age >= 1 && b.age <= 70),
           "Enter an age from 1 to 70 in whole years.",
         );
-        await run("INSERT INTO players VALUES(?,?,?,?)", id, secret, name, id);
+        await run("INSERT INTO players VALUES(?,?,?,?)", id, null, name, id);
         if (b.age !== undefined)
           await run(
             "INSERT INTO player_ages(player,age) VALUES(?,?)",
@@ -186,13 +239,13 @@ export function service(db, clock = Date.now) {
           );
         await run("INSERT INTO rooms VALUES(?,?,0,NULL)", id, name);
         await run("INSERT INTO members VALUES(?,?)", id, id);
-        session = secret;
+        await issue(id);
         return await state({ id, name, age: b.age, active: id });
       }
       const p = await player(req);
       if (action === "logout") {
         check(b.player === p.id, "Profile changed. Reload TURF.", 409);
-        await run("UPDATE players SET secret=NULL WHERE id=?", p.id);
+        await run("DELETE FROM sessions WHERE player=?", p.id);
         await run("DELETE FROM starts WHERE player=?", p.id);
         await run("DELETE FROM previews WHERE player=?", p.id);
         session = "";

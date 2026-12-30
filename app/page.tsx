@@ -1,4 +1,5 @@
 "use client";
+import SecureProfile from "./SecureProfile";
 import Hype from "./Hype";
 import { Waiting } from "./ActionLoader";
 import { useEffect, useState, useRef, CSSProperties } from "react";
@@ -364,6 +365,14 @@ export default function App() {
         <Skeleton />
       </main>
     );
+  if (world && !world.hasKey)
+    return (
+      <SecureProfile
+        key={world.id}
+        user={world.id}
+        done={() => replace({ ...world, hasKey: true })}
+      />
+    );
   if (page === "indoor" && world)
     return (
       <main style={{ "--tone": "#b7ff00" } as CSSProperties}>
@@ -391,7 +400,7 @@ export default function App() {
         <header>
           {dashboard
             ? brand
-            : page === "name"
+            : page === "name" || page === "login"
               ? brand
               : back(
                   page === "groups"
@@ -492,7 +501,55 @@ export default function App() {
                 },
               );
             })}
+            <button
+              className="quiet"
+              onClick={() => {
+                fail("");
+                go("login");
+              }}
+            >
+              Already have a key? Sign in
+            </button>
           </>
+        )}
+        {page === "login" && (
+          <section className="menu">
+            {title("Welcome", "back")}
+            <p>
+              Enter your private TURF key to restore your profile. This signs
+              out your other device.
+            </p>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const key = new FormData(e.currentTarget).get("key");
+                act("login", { key }, () => go(code ? "join" : "venue"));
+              }}
+            >
+              <label>
+                Sign-in key
+                <input
+                  type="password"
+                  name="key"
+                  autoComplete="current-password"
+                  required
+                  placeholder="TURF-…"
+                />
+              </label>
+              <button className="primary" disabled={busy}>
+                Sign in
+              </button>
+            </form>
+            <button
+              className="quiet"
+              onClick={() => {
+                fail("");
+                go("name");
+              }}
+            >
+              Create a new profile
+            </button>
+          </section>
         )}
         {page === "venue" && (
           <section className="menu">

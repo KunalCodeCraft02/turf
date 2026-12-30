@@ -93,9 +93,8 @@ export default function Logout({
         {confirm ? (
           <>
             <p>
-              This signs you out of Indoor and Outdoor in this browser. Your
-              saved progress stays in the database, but you can’t sign back in
-              to this profile yet. Entering the same name creates a new profile.
+              Make sure you saved your private sign-in key. You’ll need it to
+              restore your Indoor and Outdoor progress after logout.
             </p>
             <p>
               Unsynced changes, demo history and local route replays will be

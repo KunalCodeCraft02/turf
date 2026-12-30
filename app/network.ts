@@ -3,6 +3,7 @@ type Member = { id: string; name: string };
 type Room = Member & { mode: number };
 type Rank = Member & { score: number };
 export type Snapshot = Member & {
+  hasKey: boolean;
   age: number | null;
   captain?: boolean;
   race?: {
@@ -36,6 +37,8 @@ export type Snapshot = Member & {
 };
 import { loading } from "./actionLoading";
 const labels: Record<string, string> = {
+  login: "Signing in",
+  newKey: "Creating your key",
   register: "Setting up your profile",
   mealPlan: "Building your meal plan",
   saveIndoor: "Saving progress",
