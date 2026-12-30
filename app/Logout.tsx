@@ -93,8 +93,8 @@ export default function Logout({
         {confirm ? (
           <>
             <p>
-              Make sure you saved your private sign-in key. You’ll need it to
-              restore your Indoor and Outdoor progress after logout.
+              Logging out ends this session. Guest profiles cannot be restored
+              by entering the same name.
             </p>
             <p>
               Unsynced changes, demo history and local route replays will be

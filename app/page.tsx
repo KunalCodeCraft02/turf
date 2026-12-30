@@ -1,5 +1,4 @@
 "use client";
-import SecureProfile from "./SecureProfile";
 import Hype from "./Hype";
 import { Waiting } from "./ActionLoader";
 import { useEffect, useState, useRef, CSSProperties } from "react";
@@ -366,14 +365,6 @@ export default function App() {
       <main>
         <Skeleton />
       </main>
-    );
-  if (world && !world.hasKey)
-    return (
-      <SecureProfile
-        key={world.id}
-        user={world.id}
-        done={() => replace({ ...world, hasKey: true })}
-      />
     );
   if (page === "indoor" && world)
     return (
